@@ -1,0 +1,8 @@
+This is just a test file to see if i connected my local computer to my github.
+step 1: clone the repo on you local machine using git clone <repo link>
+step 2: create a random file to commit to git to check if it worked.
+step 3: use
+            git add <file name>
+            git commit -m "any message you want to add"
+            git push
+the file that you pushed should appear in the repo
