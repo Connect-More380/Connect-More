@@ -4,12 +4,17 @@ from game.board import Board, ROWS, COLUMNS
 
 
 # Window settings
-WIDTH = 1280
-HEIGHT = 720
 FPS = 60
 
+# Fullscreen setup for Batocera
+pygame.init()
+pygame.mouse.set_visible(True)
+screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+WIDTH, HEIGHT = screen.get_size()
+pygame.display.set_caption("Connect Four")
+
 # Board settings
-CELL_SIZE = 80
+CELL_SIZE = min((WIDTH - 40) // COLUMNS, (HEIGHT - 110) // ROWS)
 
 DROP_SPEED = 3000
 
