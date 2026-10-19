@@ -221,7 +221,14 @@ def main():
         draw_board(screen, board, falling_piece)
 
         draw_falling_piece(screen, falling_piece)
-
+        # for cursor in Batocera just for testing
+        mouse_x, mouse_y = pygame.mouse.get_pos()
+        if current_player == 1:
+            cursor_color = PLAYER_1_COLOR
+        else:
+            cursor_color = PLAYER_2_COLOR
+        pygame.draw.circle(screen, (0, 0, 0), (mouse_x, mouse_y), 17)
+        pygame.draw.circle(screen, cursor_color, (mouse_x, mouse_y), 14)
         # Update display
         pygame.display.flip()
 
