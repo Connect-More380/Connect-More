@@ -4,12 +4,17 @@ from game.board import Board, ROWS, COLUMNS
 
 
 # Window settings
-WIDTH = 1280
-HEIGHT = 720
 FPS = 60
 
+# Fullscreen setup for Batocera
+pygame.init()
+pygame.mouse.set_visible(True)
+screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+WIDTH, HEIGHT = screen.get_size()
+pygame.display.set_caption("Connect Four")
+
 # Board settings
-CELL_SIZE = 80
+CELL_SIZE = min((WIDTH - 40) // COLUMNS, (HEIGHT - 110) // ROWS)
 
 DROP_SPEED = 3000
 
@@ -216,7 +221,14 @@ def main():
         draw_board(screen, board, falling_piece)
 
         draw_falling_piece(screen, falling_piece)
-
+        # for cursor in Batocera just for testing
+        mouse_x, mouse_y = pygame.mouse.get_pos()
+        if current_player == 1:
+            cursor_color = PLAYER_1_COLOR
+        else:
+            cursor_color = PLAYER_2_COLOR
+        pygame.draw.circle(screen, (0, 0, 0), (mouse_x, mouse_y), 17)
+        pygame.draw.circle(screen, cursor_color, (mouse_x, mouse_y), 14)
         # Update display
         pygame.display.flip()
 
