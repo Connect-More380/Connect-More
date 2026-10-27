@@ -1,0 +1,76 @@
+
+Connect-More/
+│
+├── main.py
+├── requirements.txt
+├── README.md
+├── .gitignore
+├── launch.sh
+│
+├── screens/
+│   ├── main_menu.py
+│   ├── results.py
+│   └── attract_mode.py
+│
+├── game/
+│   ├── board.py
+│   ├── renderer.py
+│   ├── classic_mode.py
+│   ├── powerup_mode.py
+│   ├── powerups.py
+│   └── ai.py
+│
+├── network/
+│   ├── server.py
+│   └── session_manager.py
+│
+├── web/
+│   ├── index.html
+│   ├── style.css
+│   └── controller.js
+│
+├── assets/
+│   ├── backgrounds/
+│   │   ├── main_menu.png
+│   │   ├── classic_mode.png
+│   │   ├── powerup_mode.png
+│   │   ├── attract_mode.png
+│   │   └── results.png
+│   │
+│   ├── buttons/
+│   │   ├── classic_mode.png
+│   │   ├── powerup_mode.png
+│   │   ├── single_player.png
+│   │   ├── two_player.png
+│   │   ├── easy.png
+│   │   ├── normal.png
+│   │   ├── impossible.png
+│   │   ├── start.png
+│   │   ├── return_to_menu.png
+│   │   └── [other button images]
+│   │
+│   ├── board/
+│   │   └── board.png
+│   │
+│   ├── pieces/
+│   │   ├── player1.png
+│   │   └── player2.png
+│   │
+│   ├── powerups/
+│   │   ├── powerup1.png
+│   │   ├── powerup2.png
+│   │   ├── powerup3.png
+│   │   ├── powerup4.png
+│   │   ├── powerup5.png
+│   │   ├── powerup6.png
+│   │   ├── powerup7.png
+│   │   └── powerup8.png
+│   │
+│   ├── animations/
+│   │
+│   └── sounds/
+│
+└── tests/
+    ├── test_board.py
+    ├── test_powerups.py
+    └── test_ai.py
