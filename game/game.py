@@ -1,5 +1,5 @@
 import pygame
-
+import pygame_gui
 from game.board import Board
 from game.renderer import Renderer
 
