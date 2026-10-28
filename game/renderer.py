@@ -46,7 +46,7 @@ BACKGROUND_SCALE = 1.0
 
 BOARD_X = 190
 BOARD_Y = 100
-BOARD_SCALE = 1.0
+BOARD_SCALE = 0.8
 
 
 # ==========================================
@@ -65,7 +65,7 @@ GRID_HEIGHT = 470
 # PLAYER PIECE SCALE
 # ==========================================
 
-PIECE_SCALE = 1.05
+PIECE_SCALE = 0.99
 
 CURSOR_Y_OFFSET = 45
 CURSOR_SCALE = 0.85
@@ -174,7 +174,7 @@ class Renderer:
     def draw_pieces(self, board):
         cell_width = GRID_WIDTH / COLUMNS
         # cell_height = GRID_HEIGHT / ROWS
-        cell_height = cell_width
+        cell_height = GRID_HEIGHT/ROWS
 
         for row in range(ROWS):
             for column in range(COLUMNS):
