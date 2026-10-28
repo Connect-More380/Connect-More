@@ -2,7 +2,9 @@ import math
 import random
 
 from game.board import ROWS, COLUMNS, CONNECT_LENGTH
-
+# Adapted from Oskar Jonszon's Connect 4 implementation:
+# https://github.com/oskarjonszon/Connect_4/blob/main/Main.py
+# Licensed under the MIT License.
 
 AI_PIECE = 2
 HUMAN_PIECE = 1
