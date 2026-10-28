@@ -6,7 +6,7 @@ from game.AI import AIPlayer
 
 
 FPS = 60
-MOVE_DELAY = 0.6
+MOVE_DELAY = 0.5
 RESTART_DELAY = 2.0
 
 
