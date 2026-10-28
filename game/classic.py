@@ -15,7 +15,7 @@ class classicMode:
             width,
             height,
             multiplayer=False,
-            difficulty="normal"
+            difficulty="easy"
     ):
         self.width = width
         self.height = height

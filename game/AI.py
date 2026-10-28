@@ -11,14 +11,14 @@ HUMAN_PIECE = 1
 EMPTY = 0
 
 DIFFICULTIES = {
-    "easy": 2,
+    "easy": 1,
     "normal": 4,
     "impossible": 6,
 }
 
 
 class AIPlayer:
-    def __init__(self, difficulty="normal"):
+    def __init__(self, difficulty):
         self.difficulty = difficulty.lower()
 
     def choose_move(self, board):
