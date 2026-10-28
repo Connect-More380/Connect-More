@@ -41,8 +41,13 @@ BACKGROUND_SCALE = 1.0
 # ==========================================
 
 BOARD_X = 190
+<<<<<<< Updated upstream
 BOARD_Y = 150
 BOARD_SCALE = .8
+=======
+BOARD_Y = 100
+BOARD_SCALE = 0.8
+>>>>>>> Stashed changes
 
 
 # ==========================================
@@ -67,6 +72,7 @@ GRID_HEIGHT = 470
 # Increase PIECE_SPACING_X to spread columns.
 # Increase PIECE_SPACING_Y to spread rows.
 
+<<<<<<< Updated upstream
 PIECE_START_X = 250
 PIECE_START_Y = 660
 
@@ -82,6 +88,9 @@ PIECE_SPACING_Y = 538 / ROWS
 # 0.75 = three-quarters original image size
 
 PIECE_SCALE = 0.28
+=======
+PIECE_SCALE = 0.99
+>>>>>>> Stashed changes
 
 CURSOR_Y_OFFSET = 45
 CURSOR_SCALE = 0.85
@@ -171,6 +180,13 @@ class Renderer:
         self.draw_status(winner)
 
     def draw_pieces(self, board):
+<<<<<<< Updated upstream
+=======
+        cell_width = GRID_WIDTH / COLUMNS
+        # cell_height = GRID_HEIGHT / ROWS
+        cell_height = GRID_HEIGHT/ROWS
+
+>>>>>>> Stashed changes
         for row in range(ROWS):
             for column in range(COLUMNS):
                 player = board.grid[row][column]
