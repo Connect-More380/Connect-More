@@ -8,10 +8,6 @@ from game.board import ROWS, COLUMNS
 # DISPLAY SETTINGS
 # ==========================================
 
-
-
-# Select the primary monitor's width and height
-
 WIDTH = 1280
 HEIGHT = 720
 
@@ -45,27 +41,47 @@ BACKGROUND_SCALE = 1.0
 # ==========================================
 
 BOARD_X = 190
-BOARD_Y = 100
-BOARD_SCALE = 1.0
+BOARD_Y = 150
+BOARD_SCALE = .8
 
 
 # ==========================================
-# PLAYER GRID POSITION AND SIZE
+# GRID POSITION AND SIZE
 # ==========================================
-# Unlike the images, the grid can be stretched
-# independently in width and height.
 
 GRID_X = 285
-GRID_Y = 153
+GRID_Y = 203
 GRID_WIDTH = 800
 GRID_HEIGHT = 470
 
 
 # ==========================================
-# PLAYER PIECE SCALE
+# TOKEN POSITION AND SPACING
 # ==========================================
+# These settings are independent of GRID_WIDTH
+# and GRID_HEIGHT.
+#
+# PIECE_START_X/Y are the center of the
+# bottom-left token position.
+#
+# Increase PIECE_SPACING_X to spread columns.
+# Increase PIECE_SPACING_Y to spread rows.
 
-PIECE_SCALE = 1.05
+PIECE_START_X = 250
+PIECE_START_Y = 660
+
+PIECE_SPACING_X = 765 / COLUMNS
+PIECE_SPACING_Y = 538 / ROWS
+
+
+# ==========================================
+# TOKEN SIZE
+# ==========================================
+# 1.0 = original image size
+# 0.5 = half original image size
+# 0.75 = three-quarters original image size
+
+PIECE_SCALE = 0.28
 
 CURSOR_Y_OFFSET = 45
 CURSOR_SCALE = 0.85
@@ -85,7 +101,7 @@ class Renderer:
         self.player1_image = self.load_image(PLAYER1_FILE)
         self.player2_image = self.load_image(PLAYER2_FILE)
 
-        # Scale images without changing their proportions.
+        # Scale background and board independently.
         self.background = self.scale_image(
             self.background, BACKGROUND_SCALE
         )
@@ -94,30 +110,21 @@ class Renderer:
             self.board_image, BOARD_SCALE
         )
 
-        # Fit pieces inside each grid cell.
-        cell_width = GRID_WIDTH / COLUMNS
-        cell_height = GRID_HEIGHT / ROWS
-
-        max_piece_size = (
-                min(cell_width, cell_height) * PIECE_SCALE
+        # Token size depends only on PIECE_SCALE.
+        self.player1_image = self.scale_image(
+            self.player1_image, PIECE_SCALE
         )
 
-        self.player1_image = self.fit_image(
-            self.player1_image, max_piece_size
-        )
-
-        self.player2_image = self.fit_image(
-            self.player2_image, max_piece_size
+        self.player2_image = self.scale_image(
+            self.player2_image, PIECE_SCALE
         )
 
     def load_image(self, filename):
         path = os.path.join(ASSET_DIR, filename)
-
-        # convert_alpha preserves PNG transparency.
         return pygame.image.load(path).convert_alpha()
 
     def scale_image(self, image, scale):
-        """Scale an image uniformly, preserving proportions."""
+        """Scale an image uniformly without stretching it."""
         width, height = image.get_size()
 
         new_size = (
@@ -126,14 +133,6 @@ class Renderer:
         )
 
         return pygame.transform.smoothscale(image, new_size)
-
-    def fit_image(self, image, max_size):
-        """Fit an image inside a square without stretching it."""
-        width, height = image.get_size()
-
-        scale = max_size / max(width, height)
-
-        return self.scale_image(image, scale)
 
     def move_cursor(self, amount):
         self.cursor_column = max(
@@ -162,7 +161,7 @@ class Renderer:
             (BOARD_X, BOARD_Y)
         )
 
-        # Pieces from the board's 2D array.
+        # Game pieces.
         self.draw_pieces(board)
 
         # Current player's cursor.
@@ -172,10 +171,6 @@ class Renderer:
         self.draw_status(winner)
 
     def draw_pieces(self, board):
-        cell_width = GRID_WIDTH / COLUMNS
-        # cell_height = GRID_HEIGHT / ROWS
-        cell_height = cell_width
-
         for row in range(ROWS):
             for column in range(COLUMNS):
                 player = board.grid[row][column]
@@ -188,11 +183,23 @@ class Renderer:
                 else:
                     image = self.player2_image
 
-                center_x = GRID_X + (column + 0.5) * cell_width
-                center_y = GRID_Y + (row + 0.5) * cell_height
+                # Positions are based on the fixed bottom-left
+                # reference point, not the grid dimensions.
+                center_x = (
+                        PIECE_START_X
+                        + column * PIECE_SPACING_X
+                )
+
+                center_y = (
+                        PIECE_START_Y
+                        - (ROWS - 1 - row) * PIECE_SPACING_Y
+                )
 
                 rect = image.get_rect(
-                    center=(round(center_x), round(center_y))
+                    center=(
+                        round(center_x),
+                        round(center_y)
+                    )
                 )
 
                 self.screen.blit(image, rect)
@@ -201,22 +208,33 @@ class Renderer:
         if winner != 0:
             return
 
-        cell_width = GRID_WIDTH / COLUMNS
-
+        # Cursor is horizontally aligned with the token columns.
         center_x = (
-                GRID_X + (self.cursor_column + 0.5) * cell_width
+                PIECE_START_X
+                + self.cursor_column * PIECE_SPACING_X
         )
-        center_y = GRID_Y - CURSOR_Y_OFFSET
+
+        # Position above the top row.
+        center_y = (
+                PIECE_START_Y
+                - ROWS * PIECE_SPACING_Y
+                - CURSOR_Y_OFFSET
+        )
 
         if current_player == 1:
             image = self.player1_image
         else:
             image = self.player2_image
 
-        cursor_image = self.scale_image(image, CURSOR_SCALE)
+        cursor_image = self.scale_image(
+            image, CURSOR_SCALE
+        )
 
         rect = cursor_image.get_rect(
-            center=(round(center_x), round(center_y))
+            center=(
+                round(center_x),
+                round(center_y)
+            )
         )
 
         self.screen.blit(cursor_image, rect)
@@ -235,5 +253,8 @@ class Renderer:
             message, True, (255, 255, 255)
         )
 
-        rect = text.get_rect(center=(WIDTH // 2, 40))
+        rect = text.get_rect(
+            center=(WIDTH // 2, 40)
+        )
+
         self.screen.blit(text, rect)
