@@ -8,6 +8,10 @@ from game.board import ROWS, COLUMNS
 # DISPLAY SETTINGS
 # ==========================================
 
+
+
+# Select the primary monitor's width and height
+
 WIDTH = 1280
 HEIGHT = 720
 
@@ -68,8 +72,8 @@ CURSOR_SCALE = 0.85
 
 
 class Renderer:
-    def __init__(self):
-        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    def __init__(self, width, height):
+        self.screen = pygame.display.set_mode((width, height))
         pygame.display.set_caption("Connect More")
 
         self.cursor_column = COLUMNS // 2
@@ -169,7 +173,8 @@ class Renderer:
 
     def draw_pieces(self, board):
         cell_width = GRID_WIDTH / COLUMNS
-        cell_height = GRID_HEIGHT / ROWS
+        # cell_height = GRID_HEIGHT / ROWS
+        cell_height = cell_width
 
         for row in range(ROWS):
             for column in range(COLUMNS):

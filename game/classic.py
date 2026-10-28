@@ -8,12 +8,14 @@ FPS = 60
 
 
 class classicMode:
-    def __init__(self):
+    def __init__(self, width, height):
+        self.width = width
+        self.height = height
         # self.display = display
         # self.gameStateManager = gameStateManager
 
         self.board = Board()
-        self.renderer = Renderer()
+        self.renderer = Renderer(width, height)
         self.clock = pygame.time.Clock()
         self.current_player = 1
         self.winner = 0

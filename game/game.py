@@ -4,7 +4,7 @@ import sys
 from game import classic
 from game.classic import classicMode
 from game.board import Board
-from game.renderer import HEIGHT, WIDTH, Renderer
+from game.renderer import Renderer
 
 
 
@@ -12,10 +12,15 @@ FPS = 60
 
 
 class Game:
-    def __init__(self):
+    def __init__(self, width, height):
+        self.width = width
+        self.height = height
+        global WIDTH, HEIGHT
+        WIDTH = width
+        HEIGHT = height
         self.board = Board()
-        self.renderer = Renderer()
-        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+        self.renderer = Renderer(width, height)
+        self.screen = pygame.display.set_mode((width, height))
         self.clock = pygame.time.Clock()
         self.current_player = 1
         self.winner = 0
@@ -107,7 +112,7 @@ class Classic:
         self.gameStateManager = gameStateManager
         
     def run(self):
-        classic = classicMode()
+        classic = classicMode(WIDTH, HEIGHT)
         self.display.fill(('green'))
         classic.run()
         self.gameStateManager.set_state('attract')
