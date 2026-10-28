@@ -1,7 +1,11 @@
 import pygame
 import pygame_gui
+import sys
+from game import classic
+from game.classic import classicMode
 from game.board import Board
-from game.renderer import Renderer
+from game.renderer import HEIGHT, WIDTH, Renderer
+
 
 
 FPS = 60
@@ -11,14 +15,24 @@ class Game:
     def __init__(self):
         self.board = Board()
         self.renderer = Renderer()
+        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
         self.clock = pygame.time.Clock()
-
         self.current_player = 1
         self.winner = 0
         self.running = True
 
+
+        self.gameStateManager = GameStateManager('level')
+        self.attract = AttractMode(self.screen, self.gameStateManager)
+        self.level = Level(self.screen, self.gameStateManager)
+        self.classic = Classic(self.screen, self.gameStateManager)
+
+        self.states = {'attract': self.attract, 'level': self.level, 'classic': self.classic}
+
+
     def run(self):
         while self.running:
+
             self.clock.tick(FPS)
 
             self.handle_events()
@@ -28,6 +42,7 @@ class Game:
                 self.current_player,
                 self.winner
             )
+            self.states[self.gameStateManager.get_state()].run()
 
             pygame.display.flip()
 
@@ -50,10 +65,16 @@ class Game:
             self.running = False
 
         elif key in (pygame.K_LEFT, pygame.K_a):
+            self.gameStateManager.set_state('attract')
             self.renderer.move_cursor(-1)
 
         elif key in (pygame.K_RIGHT, pygame.K_d):
+            self.gameStateManager.set_state('level')
             self.renderer.move_cursor(1)
+
+        elif key in (pygame.K_UP, pygame.K_w):
+                    self.gameStateManager.set_state('classic')
+                    self.renderer.move_cursor(1)
 
         elif key in (
                 pygame.K_SPACE,
@@ -63,38 +84,46 @@ class Game:
             self.make_move(self.renderer.cursor_column)
 
     def handle_mouse_click(self, mouse_x):
-        if self.winner != 0:
-            return
+        print("Mouse clicked at x:", mouse_x)  # Debugging line
+        return
 
-        column = self.renderer.column_at_x(mouse_x)
+class Level: 
+    def __init__(self, display, gameStateManager):
+        self.display = display
+        self.gameStateManager = gameStateManager
+    def run(self):
+        self.display.fill(('blue'))
 
-        if column is not None:
-            self.renderer.cursor_column = column
-            self.make_move(column)
+class AttractMode: 
+    def __init__(self, display, gameStateManager):
+        self.display = display
+        self.gameStateManager = gameStateManager
+    def run(self):
+        self.display.fill(('red'))
 
-    def make_move(self, column):
-        if self.winner != 0:
-            return
+class Classic:
+    def __init__(self, display, gameStateManager):
+        self.display = display
+        self.gameStateManager = gameStateManager
+        
+    def run(self):
+        classic = classicMode()
+        self.display.fill(('green'))
+        classic.run()
+        self.gameStateManager.set_state('attract')
 
-        row = self.board.drop_piece(
-            column,
-            self.current_player
-        )
+        
 
-        if row is None:
-            return
 
-        if self.board.check_win(
-                row,
-                column,
-                self.current_player
-        ):
-            self.winner = self.current_player
+    
 
-        elif self.board.is_full():
-            self.winner = 3
+class GameStateManager:
+    def __init__(self, current_state):
+        self.current_state = current_state
 
-        else:
-            self.current_player = (
-                2 if self.current_player == 1 else 1
-            )
+    def get_state(self):
+        return self.current_state
+    def set_state(self, state):
+        self.current_state = state
+
+   
