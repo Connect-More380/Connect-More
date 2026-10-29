@@ -1,2 +1,2 @@
 # Connect-More
-A Connect Four kiosk exhibit for SUNY Oswego’s CS Department (CSC 380) in Shineman. A Pygame display on Batocera shows the board while up to two players join via phones over wifi, with state synced live. Solo players face a balanced AI, and optional power-ups add special rules. Mechanics are to be confirmed with the client.
+Connect More is an interactive Connect Four kiosk game for SUNY Oswego’s CS Department (CSC 380). Pygame on Batocera shows the board, and players join by QR code from their phones over wifi (WebSockets). Play vs. AI or a friend, in Classic or Power-Up mode, with attract mode and a local leaderboard.
