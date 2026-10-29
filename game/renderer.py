@@ -33,16 +33,16 @@ PLAYER2_FILE = "player2.png"
 
 BACKGROUND_X = 0
 BACKGROUND_Y = 0
-BACKGROUND_SCALE = 1.0
+BACKGROUND_SCALE = 1
 
 
 # ==========================================
 # BOARD POSITION AND SCALE
 # ==========================================
 
-BOARD_X = 190
-BOARD_Y = 150
-BOARD_SCALE = .8
+# BOARD_X = 190
+# BOARD_Y = 150
+BOARD_SCALE = .25
 
 
 # ==========================================
@@ -51,7 +51,8 @@ BOARD_SCALE = .8
 
 GRID_X = 285
 GRID_Y = 203
-GRID_WIDTH = 800
+
+GRID_WIDTH = 600
 GRID_HEIGHT = 470
 
 
@@ -67,12 +68,14 @@ GRID_HEIGHT = 470
 # Increase PIECE_SPACING_X to spread columns.
 # Increase PIECE_SPACING_Y to spread rows.
 
-PIECE_START_X = 250
-PIECE_START_Y = 660
 
-PIECE_SPACING_X = 765 / COLUMNS
-PIECE_SPACING_Y = 538 / ROWS
 
+PIECE_SPACING_X = GRID_WIDTH / COLUMNS
+PIECE_SPACING_X = 384 * BOARD_SCALE  # Token spacing is proportional to board size.
+PIECE_SPACING_Y = PIECE_SPACING_X  # Keep token placement square, not rectangular.
+
+PIECE_START_X = (GRID_X + (PIECE_SPACING_X)) - 55
+PIECE_START_Y = (GRID_Y + GRID_HEIGHT) - (PIECE_SPACING_Y) + 74
 
 # ==========================================
 # TOKEN SIZE
@@ -81,7 +84,7 @@ PIECE_SPACING_Y = 538 / ROWS
 # 0.5 = half original image size
 # 0.75 = three-quarters original image size
 
-PIECE_SCALE = 0.28
+PIECE_SCALE = BOARD_SCALE  # Token size is proportional to board size.
 
 CURSOR_Y_OFFSET = 45
 CURSOR_SCALE = 0.85
@@ -97,27 +100,43 @@ class Renderer:
 
         # Load original PNG images.
         self.background = self.load_image(BACKGROUND_FILE)
+        self.background = self.scale_image( self.background, BACKGROUND_SCALE)
+
         self.board_image = self.load_image(BOARD_FILE)
+        self.board_image = self.scale_image(self.board_image, BOARD_SCALE)
+
         self.player1_image = self.load_image(PLAYER1_FILE)
+        self.player1_image = self.scale_image(self.player1_image, PIECE_SCALE)
         self.player2_image = self.load_image(PLAYER2_FILE)
+        self.player2_image = self.scale_image(self.player2_image, PIECE_SCALE)
 
-        # Scale background and board independently.
-        self.background = self.scale_image(
-            self.background, BACKGROUND_SCALE
-        )
+        GRID_WIDTH, GRID_HEIGHT = self.board_image.get_size()
+        self.board_x = (width - GRID_WIDTH) // 2
+        self.board_y = (height - GRID_HEIGHT) // 2 # position the board in the center of the screen
 
-        self.board_image = self.scale_image(
-            self.board_image, BOARD_SCALE
-        )
 
+        # piece_w, piece_h = self.player1_image.get_size()
+        # self.piece_spacing_x = piece_w
+        # self.piece_spacing_y = piece_h 
+
+        self.grid_width = self.board_x
+        self.grid_height = self.board_y
+
+        # 4. Automatically center the grid zone inside the board frame
+        # This calculates the exact left/top border size of the board asset
+        board_margin_x = (GRID_WIDTH - self.grid_width) // 2
+        board_margin_y = (GRID_HEIGHT - self.grid_height) // 2
+
+        # Final screen coordinates for the grid system
+        self.grid_x = (width - GRID_WIDTH) // 2
+        self.grid_y = (height - GRID_HEIGHT) // 2
+
+        # 5. Position the centers of the token slots
+        self.piece_start_x = self.grid_x + (PIECE_SPACING_X / 2)
+        self.piece_start_y = self.grid_y + self.grid_height - (PIECE_SPACING_Y / 2)
+        
         # Token size depends only on PIECE_SCALE.
-        self.player1_image = self.scale_image(
-            self.player1_image, PIECE_SCALE
-        )
-
-        self.player2_image = self.scale_image(
-            self.player2_image, PIECE_SCALE
-        )
+        
 
     def load_image(self, filename):
         path = os.path.join(ASSET_DIR, filename)
@@ -132,7 +151,7 @@ class Renderer:
             max(1, round(height * scale))
         )
 
-        return pygame.transform.smoothscale(image, new_size)
+        return pygame.transform.scale(image, new_size)
 
     def move_cursor(self, amount):
         self.cursor_column = max(
@@ -154,15 +173,13 @@ class Renderer:
             self.background,
             (BACKGROUND_X, BACKGROUND_Y)
         )
-
-        # Board image.
-        self.screen.blit(
-            self.board_image,
-            (BOARD_X, BOARD_Y)
-        )
-
         # Game pieces.
         self.draw_pieces(board)
+        
+        # Board image.
+        self.screen.blit(self.board_image, (self.board_x, self.board_y))
+
+        
 
         # Current player's cursor.
         self.draw_cursor(current_player, winner)
