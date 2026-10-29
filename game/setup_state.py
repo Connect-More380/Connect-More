@@ -373,7 +373,7 @@ class SetupState(State):
 
         self.draw_text(
             screen,
-            "BOARD SIZE",
+            "POWERUP DENSITY",
             self.small_font,
             WHITE if self.enabled("slider") else GRAY,
             (

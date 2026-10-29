@@ -3,6 +3,11 @@ import pygame
 
 from game.input import to_action
 
+FONT_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)),
+    "assets", "fonts", "PixeloidSans-Bold.ttf"
+)
+
 BG = (20, 24, 40)
 WHITE = (255, 255, 255)
 YELLOW = (255, 220, 50)
@@ -60,8 +65,8 @@ class TitleScreenState(State):
 
     def __init__(self, app):
         super().__init__(app)
-        self.title_font = load_font(100)
-        self.prompt_font = load_font(36)
+        self.title_font = pygame.font.Font(FONT_PATH, 100)
+        self.font = pygame.font.Font(FONT_PATH, 36)
 
     def handle_event(self, event):
         if event.type == pygame.QUIT:
@@ -90,9 +95,9 @@ class TitleScreenState(State):
             int(self.app.height * 0.30),
         )
 
-        prompt = self.prompt_font.render(
+        prompt = self.font.render(
             "Touch anywhere to start", True, WHITE
-        )
+)
 
         screen.blit(
             prompt,
