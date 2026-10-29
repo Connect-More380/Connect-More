@@ -75,7 +75,7 @@ PIECE_SPACING_X = 384 * BOARD_SCALE  # Token spacing is proportional to board si
 PIECE_SPACING_Y = PIECE_SPACING_X  # Keep token placement square, not rectangular.
 
 PIECE_START_X = (GRID_X + (PIECE_SPACING_X)) - 55
-PIECE_START_Y = (GRID_Y + GRID_HEIGHT) - (PIECE_SPACING_Y) + 75
+PIECE_START_Y = (GRID_Y + GRID_HEIGHT) - (PIECE_SPACING_Y) + 74
 
 # ==========================================
 # TOKEN SIZE
@@ -173,15 +173,13 @@ class Renderer:
             self.background,
             (BACKGROUND_X, BACKGROUND_Y)
         )
-
-        # Board image.
-        self.screen.blit(
-            self.board_image,
-            (self.board_x, self.board_y)
-        )
-
         # Game pieces.
         self.draw_pieces(board)
+        
+        # Board image.
+        self.screen.blit(self.board_image, (self.board_x, self.board_y))
+
+        
 
         # Current player's cursor.
         self.draw_cursor(current_player, winner)
