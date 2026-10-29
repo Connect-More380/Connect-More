@@ -1,0 +1,105 @@
+import os
+import pygame
+
+from game.input import to_action
+
+BG = (20, 24, 40)
+WHITE = (255, 255, 255)
+YELLOW = (255, 220, 50)
+GRAY = (140, 145, 160)
+
+
+def load_font(size):
+    project_root = os.path.dirname(os.path.dirname(__file__))
+    font_path = os.path.join(
+        project_root, "assets", "fonts", "PixeloidSans-Bold.ttf"
+    )
+
+    if os.path.exists(font_path):
+        return pygame.font.Font(font_path, size)
+
+    return pygame.font.Font(None, size)
+
+
+def draw_colored_title(screen, font, y):
+    parts = [
+        ("C", WHITE),
+        ("o", (230, 55, 65)),
+        ("nnectM", WHITE),
+        ("o", YELLOW),
+        ("re", WHITE),
+    ]
+
+    images = [font.render(text, True, color) for text, color in parts]
+    x = (screen.get_width() - sum(img.get_width() for img in images)) // 2
+
+    for img in images:
+        screen.blit(img, (x, y))
+        x += img.get_width()
+
+
+class State:
+    def __init__(self, app):
+        self.app = app
+
+    def enter(self, **kwargs):
+        pass
+
+    def handle_event(self, event):
+        pass
+
+    def update(self, dt):
+        pass
+
+    def draw(self, screen):
+        pass
+
+
+class TitleScreenState(State):
+    """Initial screen shown when Connect More starts."""
+
+    def __init__(self, app):
+        super().__init__(app)
+        self.title_font = load_font(100)
+        self.prompt_font = load_font(36)
+
+    def handle_event(self, event):
+        if event.type == pygame.QUIT:
+            self.app.running = False
+            return
+
+        action = to_action(event)
+
+        if action == "back":
+            # Escape quits from the title screen.
+            self.app.running = False
+
+        elif action is not None:
+            # Any mapped keyboard/controller action starts attract mode.
+            self.app.gameStateManager.set_state("attract")
+
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            self.app.gameStateManager.set_state("attract")
+
+    def draw(self, screen):
+        screen.fill(BG)
+
+        draw_colored_title(
+            screen,
+            self.title_font,
+            int(self.app.height * 0.30),
+        )
+
+        prompt = self.prompt_font.render(
+            "Touch anywhere to start", True, WHITE
+        )
+
+        screen.blit(
+            prompt,
+            prompt.get_rect(
+                center=(
+                    self.app.width // 2,
+                    int(self.app.height * 0.68),
+                )
+            ),
+        )

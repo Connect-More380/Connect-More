@@ -12,8 +12,8 @@ EMPTY = 0
 
 DIFFICULTIES = {
     "easy": 1,
-    "normal": 4,
-    "impossible": 6,
+    "normal": 2,
+    "impossible": 5,
 }
 
 
