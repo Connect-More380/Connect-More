@@ -1,0 +1,503 @@
+"""
+Power-Up Mode for Connect-More.
+
+Instead of copying classic.py, this class INHERITS from
+classicMode. That means it automatically gets everything
+Classic Mode already does (the board, the renderer, the AI,
+moving the cursor, quitting with Esc), and only changes the
+parts that are different in Power-Up Mode:
+
+    __init__          also creates a PowerUpManager
+    run               also draws the power-up overlay
+    handle_key        adds keys 1-5 (use power-up) and targeting
+    handle_mouse_click  lets you click a target
+    make_move /       drops also collect power-ups and
+    make_ai_move        respect blocked columns
+
+All of the power-up RULES live in game/powerups.py.
+This file only connects those rules to the screen and input.
+
+Controls:
+    Left / Right        move the cursor
+    Space / Enter       drop a piece
+    1 - 5               use the power-up in that inventory slot
+      while targeting:  Left/Right/Up/Down = change target,
+                        Enter/Space = confirm, Backspace = cancel
+    H                   show hidden power-up cells (debug only)
+    Esc                 quit
+
+Run it on its own for testing (from the project folder):
+    python -m game.powerup_mode            (vs AI)
+    python -m game.powerup_mode two        (two players, one keyboard)
+"""
+
+import sys
+
+import pygame
+
+from game.classic import classicMode, FPS
+from game.board import ROWS, COLUMNS
+from game import renderer as R
+from game.powerups import (
+    PowerUpManager,
+    MAX_INVENTORY,
+    TARGET_NONE,
+    TARGET_COLUMN,
+    TARGET_ROW,
+    TARGET_ANY_PIECE,
+    TARGET_PIECE_PAIR,
+    check_result,
+)
+
+
+# Colors
+WHITE = (255, 255, 255)
+GRAY = (150, 150, 160)
+YELLOW = (255, 210, 60)
+RED = (220, 40, 45)
+GREEN = (60, 220, 120)
+PANEL = (20, 24, 40, 200)
+
+PANEL_WIDTH = 170
+SLOT_HEIGHT = 46
+
+NUMBER_KEYS = [pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5]
+
+
+class powerupMode(classicMode):
+    def __init__(
+            self,
+            width,
+            height,
+            multiplayer=False,
+            difficulty="easy",
+            powerup_count=10,
+            show_hidden=False
+    ):
+        # Let classicMode set up the board, renderer, AI, etc.
+        super().__init__(width, height, multiplayer, difficulty)
+
+        self.powerups = PowerUpManager(powerup_count)
+        self.powerups.place_hidden()
+
+        # When not None, the player is choosing a target:
+        # {"slot": int, "powerup": PowerUp, "targets": list, "index": int}
+        self.targeting = None
+
+        self.show_hidden = show_hidden
+        self.message = "Power-Up Mode! Find hidden power-ups."
+
+        self.small_font = pygame.font.Font(None, 28)
+        self.tiny_font = pygame.font.Font(None, 22)
+
+    # ==========================================
+    # MAIN LOOP
+    # ==========================================
+    # Same as classicMode.run, plus draw_overlay().
+
+    def run(self):
+        while self.running:
+            self.clock.tick(FPS)
+            self.handle_events()
+
+            if (
+                    not self.multiplayer
+                    and self.current_player == 2
+                    and self.winner == 0
+            ):
+                self.ai_move_timer += self.clock.get_time() / 1000
+
+                if self.ai_move_timer >= self.ai_move_delay:
+                    self.make_ai_move()
+                    self.ai_move_timer = 0
+            else:
+                self.ai_move_timer = 0
+
+            self.renderer.draw(
+                self.board,
+                self.current_player,
+                self.winner
+            )
+            self.draw_overlay(self.renderer.screen)
+
+            pygame.display.flip()
+
+    # ==========================================
+    # INPUT
+    # ==========================================
+
+    def is_human_turn(self):
+        if self.winner != 0:
+            return False
+        return self.multiplayer or self.current_player == 1
+
+    def handle_key(self, key):
+        if key == pygame.K_h:
+            self.show_hidden = not self.show_hidden
+            return
+
+        if self.targeting is not None:
+            self.handle_targeting_key(key)
+            return
+
+        if key in NUMBER_KEYS and self.is_human_turn():
+            self.start_powerup(NUMBER_KEYS.index(key))
+            return
+
+        # Everything else (cursor, drop, Esc) works like Classic.
+        super().handle_key(key)
+
+    def handle_targeting_key(self, key):
+        targets = self.targeting["targets"]
+
+        if key in (pygame.K_RIGHT, pygame.K_d, pygame.K_UP, pygame.K_w):
+            self.targeting["index"] = (self.targeting["index"] + 1) % len(targets)
+
+        elif key in (pygame.K_LEFT, pygame.K_a, pygame.K_DOWN, pygame.K_s):
+            self.targeting["index"] = (self.targeting["index"] - 1) % len(targets)
+
+        elif key in (pygame.K_RETURN, pygame.K_SPACE):
+            self.confirm_target(targets[self.targeting["index"]])
+
+        elif key in (pygame.K_BACKSPACE, pygame.K_ESCAPE):
+            self.targeting = None
+            self.message = "Power-up cancelled."
+
+    def handle_mouse_click(self, mouse_x):
+        if self.targeting is None:
+            super().handle_mouse_click(mouse_x)
+            return
+
+        # While targeting, a click picks the closest target.
+        mouse_y = pygame.mouse.get_pos()[1]
+        targets = self.targeting["targets"]
+
+        target_type = self.targeting["powerup"].target_type
+
+        def distance(target):
+            if target_type == TARGET_COLUMN:
+                x, _ = cell_center(0, target)
+                return abs(x - mouse_x)
+            if target_type == TARGET_ROW:
+                _, y = cell_center(target, 0)
+                return abs(y - mouse_y)
+            x, y = cell_center(*target)
+            return (x - mouse_x) ** 2 + (y - mouse_y) ** 2
+
+        closest = min(targets, key=distance)
+        self.confirm_target(closest)
+
+    # ==========================================
+    # USING POWER-UPS
+    # ==========================================
+
+    def start_powerup(self, slot):
+        player = self.current_player
+        inventory = self.powerups.inventory[player]
+
+        if slot >= len(inventory):
+            self.message = f"No power-up in slot {slot + 1}."
+            return
+
+        if self.powerups.used_this_turn:
+            self.message = "Only one power-up per turn."
+            return
+
+        powerup = inventory[slot]
+
+        if not powerup.can_use(self.board, player, self.powerups):
+            self.message = f"{powerup.name} can't be used right now."
+            return
+
+        if powerup.target_type == TARGET_NONE:
+            self.finish_powerup(slot, None)
+            return
+
+        all_targets = powerup.valid_targets(self.board, player, self.powerups)
+
+        if powerup.target_type == TARGET_PIECE_PAIR:
+            # Step 1 of 2: pick one of your own pieces.
+            targets = sorted({mine for mine, other in all_targets}, key=cell_order)
+            prompt = "pick YOUR piece to swap"
+        else:
+            targets = sorted(all_targets, key=cell_order)
+            prompt = "pick a target"
+
+        self.targeting = {
+            "slot": slot,
+            "powerup": powerup,
+            "targets": targets,
+            "index": 0,
+            "first": None,      # Piece Swap: your chosen piece
+        }
+        self.message = f"{powerup.name}: {prompt}, Enter to confirm, Backspace to cancel."
+
+    def confirm_target(self, target):
+        powerup = self.targeting["powerup"]
+
+        # Piece Swap, step 1 done: now pick the opponent piece.
+        if (
+                powerup.target_type == TARGET_PIECE_PAIR
+                and self.targeting["first"] is None
+        ):
+            all_targets = powerup.valid_targets(
+                self.board, self.current_player, self.powerups
+            )
+            self.targeting["first"] = target
+            self.targeting["targets"] = sorted(
+                [other for mine, other in all_targets if mine == target],
+                key=cell_order
+            )
+            self.targeting["index"] = 0
+            self.message = "Piece Swap: now pick the OPPONENT piece."
+            return
+
+        if powerup.target_type == TARGET_PIECE_PAIR:
+            target = (self.targeting["first"], target)
+
+        self.finish_powerup(self.targeting["slot"], target)
+
+    def finish_powerup(self, slot, target):
+        player = self.current_player
+        powerup = self.powerups.inventory[player][slot]
+        self.targeting = None
+
+        if not self.powerups.use(self.board, player, slot, target):
+            self.message = f"{powerup.name} didn't work there."
+            return
+
+        self.message = f"Player {player} used {powerup.name}! Now drop a piece."
+
+        if powerup.name == "Wild Piece":
+            color = self.powerups.last_wild_color
+            owner = "their own" if color == player else "the OPPONENT'S"
+            self.message = f"Wild Piece landed as {owner} color! Now drop a piece."
+
+        # A power-up can change many cells, so check the whole board.
+        result = check_result(self.board, player)
+
+        if result != 0:
+            self.winner = result
+        elif self.board.is_full():
+            self.winner = 3
+
+    # ==========================================
+    # DROPPING PIECES
+    # ==========================================
+
+    def make_move(self, column):
+        if self.targeting is not None:
+            return
+
+        if not self.is_human_turn():
+            return
+
+        self.drop_for(self.current_player, column)
+
+    def make_ai_move(self):
+        legal = self.powerups.legal_columns(self.board, 2)
+
+        if not legal:
+            self.winner = 3
+            return
+
+        column = self.ai.choose_move(self.board)
+
+        # The AI doesn't know about Block yet (Evan's AI + power-ups
+        # task), so if it picks a blocked column, use the legal
+        # column closest to the center instead.
+        if column not in legal:
+            column = min(legal, key=lambda c: abs(c - COLUMNS // 2))
+
+        self.drop_for(2, column)
+
+    def drop_for(self, player, column):
+        """Drop a piece for player, collect a power-up, check the result."""
+        if column not in self.powerups.legal_columns(self.board, player):
+            if column == self.powerups.blocked[player]:
+                self.message = "That column is blocked this turn!"
+            return False
+
+        row = self.board.drop_piece(column, player)
+
+        if row is None:
+            return False
+
+        self.message = ""
+        found = self.powerups.collect(row, column, player)
+
+        if found is not None:
+            self.message = f"Player {player} found {found.name}!"
+        elif (row, column) in self.powerups.hidden:
+            self.message = f"Player {player}'s inventory is full!"
+
+        if self.board.check_win(row, column, player):
+            self.winner = player
+        elif self.board.is_full():
+            self.winner = 3
+        else:
+            self.end_turn()
+
+            if self.message == "":
+                self.message = f"Player {self.current_player}'s turn."
+
+        return True
+
+    def end_turn(self):
+        self.powerups.end_turn(self.current_player)
+        self.current_player = 2 if self.current_player == 1 else 1
+        self.powerups.start_turn(self.current_player)
+
+    # ==========================================
+    # DRAWING
+    # ==========================================
+
+    def draw_overlay(self, screen):
+        if self.show_hidden:
+            self.draw_hidden_cells(screen)
+
+        self.draw_blocked_column(screen)
+
+        if self.targeting is not None:
+            self.draw_targets(screen)
+
+        self.draw_inventory(screen, 1, 10)
+        self.draw_inventory(screen, 2, screen.get_width() - PANEL_WIDTH - 10)
+        self.draw_message(screen)
+
+    def draw_hidden_cells(self, screen):
+        for (row, column), powerup in self.powerups.hidden.items():
+            x, y = cell_center(row, column)
+            pygame.draw.circle(screen, GREEN, (x, y), 10, 3)
+
+    def draw_blocked_column(self, screen):
+        if self.winner != 0:
+            return
+
+        column = self.powerups.blocked[self.current_player]
+
+        if column is None:
+            return
+
+        x, top = cell_center(0, column)
+        _, bottom = cell_center(ROWS - 1, column)
+        half = R.PIECE_SPACING_X / 2
+
+        shade = pygame.Surface((int(half * 2), int(bottom - top + R.PIECE_SPACING_Y)), pygame.SRCALPHA)
+        shade.fill((220, 40, 45, 90))
+        screen.blit(shade, (x - half, top - R.PIECE_SPACING_Y / 2))
+
+        label = self.small_font.render("BLOCKED", True, WHITE)
+        screen.blit(label, label.get_rect(center=(x, top - R.PIECE_SPACING_Y / 2 - 14)))
+
+    def draw_targets(self, screen):
+        powerup = self.targeting["powerup"]
+        targets = self.targeting["targets"]
+        chosen = targets[self.targeting["index"]]
+
+        if powerup.target_type == TARGET_COLUMN:
+            x, top = cell_center(0, chosen)
+            _, bottom = cell_center(ROWS - 1, chosen)
+            half = R.PIECE_SPACING_X / 2
+            rect = pygame.Rect(x - half, top - R.PIECE_SPACING_Y / 2,
+                               half * 2, bottom - top + R.PIECE_SPACING_Y)
+            pygame.draw.rect(screen, YELLOW, rect, 5, border_radius=10)
+            return
+
+        if powerup.target_type == TARGET_ROW:
+            left, y = cell_center(chosen, 0)
+            right, _ = cell_center(chosen, COLUMNS - 1)
+            half_w = R.PIECE_SPACING_X / 2
+            half_h = R.PIECE_SPACING_Y / 2
+            rect = pygame.Rect(left - half_w, y - half_h,
+                               right - left + half_w * 2, half_h * 2)
+            pygame.draw.rect(screen, YELLOW, rect, 5, border_radius=10)
+            return
+
+        radius = int(R.PIECE_SPACING_X * 0.42)
+
+        for target in targets:
+            pygame.draw.circle(screen, GRAY, cell_center(*target), radius, 2)
+
+        # Piece Swap: keep showing the piece you already picked.
+        if self.targeting["first"] is not None:
+            pygame.draw.circle(screen, GREEN, cell_center(*self.targeting["first"]), radius, 6)
+
+        # Bomb: outline the 3x3 blast area.
+        if powerup.target_type == TARGET_ANY_PIECE:
+            x, y = cell_center(*chosen)
+            rect = pygame.Rect(0, 0, R.PIECE_SPACING_X * 3, R.PIECE_SPACING_Y * 3)
+            rect.center = (x, y)
+            pygame.draw.rect(screen, RED, rect, 4, border_radius=10)
+
+        pygame.draw.circle(screen, YELLOW, cell_center(*chosen), radius, 6)
+
+    def draw_inventory(self, screen, player, x):
+        active = player == self.current_player and self.winner == 0
+        y = 110
+        height = 50 + MAX_INVENTORY * SLOT_HEIGHT
+
+        panel = pygame.Surface((PANEL_WIDTH, height), pygame.SRCALPHA)
+        panel.fill(PANEL)
+        screen.blit(panel, (x, y))
+
+        border = YELLOW if active else GRAY
+        pygame.draw.rect(screen, border, (x, y, PANEL_WIDTH, height), 3, border_radius=8)
+
+        color = RED if player == 1 else YELLOW
+        title = self.small_font.render(f"Player {player}", True, color)
+        screen.blit(title, (x + 12, y + 12))
+
+        inventory = self.powerups.inventory[player]
+        usable = self.powerups.usable_slots(self.board, player) if active else []
+
+        for slot in range(MAX_INVENTORY):
+            slot_y = y + 45 + slot * SLOT_HEIGHT
+            box = pygame.Rect(x + 10, slot_y, PANEL_WIDTH - 20, SLOT_HEIGHT - 8)
+            pygame.draw.rect(screen, (45, 50, 70), box, border_radius=6)
+
+            if slot < len(inventory):
+                text_color = WHITE if slot in usable else GRAY
+                label = f"{slot + 1}. {inventory[slot].name}"
+            else:
+                text_color = (90, 95, 110)
+                label = f"{slot + 1}. -"
+
+            text = self.tiny_font.render(label, True, text_color)
+            screen.blit(text, text.get_rect(midleft=(box.x + 8, box.centery)))
+
+    def draw_message(self, screen):
+        text = self.small_font.render(self.message, True, WHITE)
+        # Sits between the cursor piece and the top of the board.
+        rect = text.get_rect(center=(screen.get_width() // 2, 128))
+        background = rect.inflate(20, 10)
+
+        panel = pygame.Surface(background.size, pygame.SRCALPHA)
+        panel.fill(PANEL)
+        screen.blit(panel, background)
+        screen.blit(text, rect)
+
+
+def cell_order(target):
+    """Sort targets left-to-right (and bottom-to-top within a column)
+    so the arrow keys move through them in a natural order."""
+    if isinstance(target, int):
+        return target
+    row, column = target
+    return (column, -row)
+
+
+def cell_center(row, column):
+    """Pixel center of a board cell, using the renderer's layout numbers."""
+    x = R.PIECE_START_X + column * R.PIECE_SPACING_X
+    y = R.PIECE_START_Y - (ROWS - 1 - row) * R.PIECE_SPACING_Y
+    return round(x), round(y)
+
+
+# Run this file directly to test Power-Up Mode on its own.
+if __name__ == "__main__":
+    pygame.init()
+    two_players = "two" in sys.argv[1:]
+    mode = powerupMode(R.WIDTH, R.HEIGHT, multiplayer=two_players)
+    mode.run()
+    pygame.quit()

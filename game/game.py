@@ -3,6 +3,7 @@ import pygame_gui
 import sys
 from game.attract_mode import AttractMode
 from game.classic import classicMode
+from game.powerup_mode import powerupMode
 from game.board import Board
 from game.renderer import Renderer
 
@@ -29,11 +30,13 @@ class Game:
         self.attract = AttractMode(width, height)
         self.level = Level(self.screen, self.gameStateManager)
         self.classic = Classic(self.screen, self.gameStateManager)
+        self.powerup = PowerUp(self.screen, self.gameStateManager)
 
         self.states = {
             'attract': self.attract,
             'level': self.level,
-            'classic': self.classic
+            'classic': self.classic,
+            'powerup': self.powerup
         }
 
     def run(self):
@@ -75,6 +78,9 @@ class Game:
             self.gameStateManager.set_state('classic')
             self.renderer.move_cursor(1)
 
+        elif key == pygame.K_p:
+            self.gameStateManager.set_state('powerup')
+
         elif key in (
                 pygame.K_SPACE,
                 pygame.K_RETURN,
@@ -105,6 +111,17 @@ class Classic:
         classic = classicMode(WIDTH, HEIGHT)
         self.display.fill(('green'))
         classic.run()
+        self.gameStateManager.set_state('attract')
+
+
+class PowerUp:
+    def __init__(self, display, gameStateManager):
+        self.display = display
+        self.gameStateManager = gameStateManager
+
+    def run(self):
+        powerup = powerupMode(WIDTH, HEIGHT)
+        powerup.run()
         self.gameStateManager.set_state('attract')
 
 
