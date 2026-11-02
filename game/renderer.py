@@ -40,8 +40,6 @@ BACKGROUND_SCALE = 1
 # BOARD POSITION AND SCALE
 # ==========================================
 
-# BOARD_X = 190
-# BOARD_Y = 150
 BOARD_SCALE = .25
 
 
@@ -49,42 +47,22 @@ BOARD_SCALE = .25
 # GRID POSITION AND SIZE
 # ==========================================
 
-GRID_X = 285
-GRID_Y = 203
-
-GRID_WIDTH = 600
-GRID_HEIGHT = 470
+GRID_OFFSET_X = 65
+GRID_OFFSET_Y = 59
 
 
 # ==========================================
 # TOKEN POSITION AND SPACING
 # ==========================================
-# These settings are independent of GRID_WIDTH
-# and GRID_HEIGHT.
-#
-# PIECE_START_X/Y are the center of the
-# bottom-left token position.
-#
-# Increase PIECE_SPACING_X to spread columns.
-# Increase PIECE_SPACING_Y to spread rows.
 
-
-
-PIECE_SPACING_X = GRID_WIDTH / COLUMNS
-PIECE_SPACING_X = 384 * BOARD_SCALE  # Token spacing is proportional to board size.
-PIECE_SPACING_Y = PIECE_SPACING_X  # Keep token placement square, not rectangular.
-
-PIECE_START_X = (GRID_X + (PIECE_SPACING_X)) - 55
-PIECE_START_Y = (GRID_Y + GRID_HEIGHT) - (PIECE_SPACING_Y) + 74
+PIECE_SPACING_X = 384 * BOARD_SCALE
+PIECE_SPACING_Y = PIECE_SPACING_X
 
 # ==========================================
 # TOKEN SIZE
 # ==========================================
-# 1.0 = original image size
-# 0.5 = half original image size
-# 0.75 = three-quarters original image size
 
-PIECE_SCALE = BOARD_SCALE  # Token size is proportional to board size.
+PIECE_SCALE = BOARD_SCALE
 
 CURSOR_Y_OFFSET = 45
 CURSOR_SCALE = 0.85
@@ -100,42 +78,29 @@ class Renderer:
 
         # Load original PNG images.
         self.background = self.load_image(BACKGROUND_FILE)
-        self.background = self.scale_image( self.background, BACKGROUND_SCALE)
+        self.background = self.scale_image(self.background, BACKGROUND_SCALE)
 
         self.board_image = self.load_image(BOARD_FILE)
         self.board_image = self.scale_image(self.board_image, BOARD_SCALE)
 
         self.player1_image = self.load_image(PLAYER1_FILE)
         self.player1_image = self.scale_image(self.player1_image, PIECE_SCALE)
+
         self.player2_image = self.load_image(PLAYER2_FILE)
         self.player2_image = self.scale_image(self.player2_image, PIECE_SCALE)
 
-        GRID_WIDTH, GRID_HEIGHT = self.board_image.get_size()
-        self.board_x = (width - GRID_WIDTH) // 2
-        self.board_y = (height - GRID_HEIGHT) // 2 # position the board in the center of the screen
+        # Center board on screen.
+        board_w, board_h = self.board_image.get_size()
+        self.board_x = (width - board_w) // 2
+        self.board_y = (height - board_h) // 2
 
+        # Bottom-left token position relative to board.
+        self.piece_start_x = self.board_x + GRID_OFFSET_X
+        self.piece_start_y = self.board_y + board_h - GRID_OFFSET_Y
 
-        # piece_w, piece_h = self.player1_image.get_size()
-        # self.piece_spacing_x = piece_w
-        # self.piece_spacing_y = piece_h 
-
-        self.grid_width = self.board_x
-        self.grid_height = self.board_y
-
-        # 4. Automatically center the grid zone inside the board frame
-        # This calculates the exact left/top border size of the board asset
-        board_margin_x = (GRID_WIDTH - self.grid_width) // 2
-        board_margin_y = (GRID_HEIGHT - self.grid_height) // 2
-
-        # Final screen coordinates for the grid system
-        self.grid_x = (width - GRID_WIDTH) // 2
-        self.grid_y = (height - GRID_HEIGHT) // 2
-
-        # 5. Position the centers of the token slots
-        self.piece_start_x = self.grid_x + (PIECE_SPACING_X / 2)
-        self.piece_start_y = self.grid_y + self.grid_height - (PIECE_SPACING_Y / 2)
-        
-        # Token size depends only on PIECE_SCALE.
+        # Token spacing.
+        self.piece_spacing_x = PIECE_SPACING_X
+        self.piece_spacing_y = PIECE_SPACING_Y
         
 
     def load_image(self, filename):
@@ -203,12 +168,14 @@ class Renderer:
                 # Positions are based on the fixed bottom-left
                 # reference point, not the grid dimensions.
                 center_x = (
-                        PIECE_START_X
+                    self.piece_start_x
+
                         + column * PIECE_SPACING_X
                 )
 
                 center_y = (
-                        PIECE_START_Y
+
+                               self.piece_start_y
                         - (ROWS - 1 - row) * PIECE_SPACING_Y
                 )
 
@@ -227,13 +194,15 @@ class Renderer:
 
         # Cursor is horizontally aligned with the token columns.
         center_x = (
-                PIECE_START_X
+            self.piece_start_x
+
                 + self.cursor_column * PIECE_SPACING_X
         )
 
         # Position above the top row.
         center_y = (
-                PIECE_START_Y
+
+            self.piece_start_y
                 - ROWS * PIECE_SPACING_Y
                 - CURSOR_Y_OFFSET
         )
