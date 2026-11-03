@@ -1,10 +1,12 @@
-import math
-import random
+# Adapted from Oskar Jönsson's Connect 4 implementation:
+# https://github.com/oskarjonszon/Connect_4
+# Copyright (c) 2021 Oskar Jönsson
+# Licensed under the MIT License.
+import copy
 
 from game.board import ROWS, COLUMNS, CONNECT_LENGTH
-# Adapted from Oskar Jonszon's Connect 4 implementation:
-# https://github.com/oskarjonszon/Connect_4/blob/main/Main.py
-# Licensed under the MIT License.
+from game.powerups import TARGET_NONE
+
 
 AI_PIECE = 2
 HUMAN_PIECE = 1
@@ -18,91 +20,189 @@ DIFFICULTIES = {
 
 
 class AIPlayer:
-    def __init__(self, difficulty):
+    def __init__(self, difficulty="easy"):
         self.difficulty = difficulty.lower()
+        self.depth = DIFFICULTIES.get(self.difficulty, 2)
+    def immediate_winning_columns(self, board, player):
+        winning_columns = []
 
-    def choose_move(self, board):
-        """Return the best column for the AI to play."""
-        grid = board.grid
-        valid_moves = self.available_moves(grid)
+        for column in board.get_valid_columns():
+            test_board = copy.deepcopy(board)
 
-        if not valid_moves:
+            row = test_board.drop_piece(column, player)
+
+            if row is not None and test_board.check_win(row, column, player):
+                winning_columns.append(column)
+
+        return winning_columns
+    def choose_move(self, board, legal_columns=None):
+        """Choose the best column for a normal piece drop."""
+        if legal_columns is None:
+            legal_columns = board.get_valid_columns()
+
+        if not legal_columns:
             return None
 
-        # Always take a winning move immediately.
-        for column in valid_moves:
-            test_grid = self.copy_grid(grid)
-            row = self.drop_piece(test_grid, column, AI_PIECE)
+        best_score = float("-inf")
+        best_column = legal_columns[0]
 
-            if self.winning_move(test_grid, row, column, AI_PIECE):
+        for column in self.order_moves(legal_columns):
+            test_board = copy.deepcopy(board)
+            row = test_board.drop_piece(column, AI_PIECE)
+
+            if row is None:
+                continue
+
+            if test_board.check_win(row, column, AI_PIECE):
                 return column
 
-        depth = DIFFICULTIES.get(self.difficulty, 4)
-
-        best_score = -math.inf
-        best_moves = []
-
-        for column in self.order_moves(valid_moves):
-            test_grid = self.copy_grid(grid)
-            row = self.drop_piece(test_grid, column, AI_PIECE)
-
-            if self.winning_move(test_grid, row, column, AI_PIECE):
-                score = 10**9
-            else:
-                score = self.minimax(
-                    test_grid,
-                    depth - 1,
-                    -math.inf,
-                    math.inf,
-                    False,
-                    row,
-                    column,
-                    AI_PIECE
-                )
+            score = self.minimax(
+                test_board,
+                self.depth - 1,
+                float("-inf"),
+                float("inf"),
+                False
+            )
 
             if score > best_score:
                 best_score = score
-                best_moves = [column]
-            elif score == best_score:
-                best_moves.append(column)
+                best_column = column
 
-        return random.choice(best_moves)
+        return best_column
 
-    def minimax(
-            self, grid, depth, alpha, beta, maximizing,
-            last_row, last_column, last_player
-    ):
-        # Only the most recent move needs to be checked for a win.
-        if self.winning_move(
-                grid, last_row, last_column, last_player
-        ):
-            if last_player == AI_PIECE:
-                return 10**9 + depth
-            return -(10**9 + depth)
+    def choose_powerup(self, board, manager, player=AI_PIECE):
+        """
+        Return (inventory_slot, target) for the best power-up.
 
-        valid_moves = self.available_moves(grid)
+        Return None when using a power-up is not better than
+        making a normal move.
+        """
+        if manager.used_this_turn:
+            return None
 
-        if not valid_moves:
-            return 0
+        legal_columns = manager.legal_columns(board, player)
 
-        if depth == 0:
-            return self.evaluate(grid)
+        if not legal_columns:
+            return None
 
-        valid_moves = self.order_moves(valid_moves)
+        normal_score = self.best_followup_score(
+            board, manager, player
+        )
 
-        if maximizing:
-            value = -math.inf
+        best_score = normal_score
+        best_choice = None
 
-            for column in valid_moves:
-                next_grid = self.copy_grid(grid)
-                row = self.drop_piece(next_grid, column, AI_PIECE)
+        inventory = manager.inventory[player]
 
-                score = self.minimax(
-                    next_grid, depth - 1, alpha, beta, False,
-                    row, column, AI_PIECE
+        for slot, powerup in enumerate(inventory):
+            if not powerup.can_use(board, player, manager):
+                continue
+
+            targets = (
+                [None]
+                if powerup.target_type == TARGET_NONE
+                else powerup.valid_targets(board, player, manager)
+            )
+
+            for target in targets:
+                test_board = copy.deepcopy(board)
+                test_manager = copy.deepcopy(manager)
+
+                # Simulate the power-up without changing the real game.
+                if not test_manager.use(
+                        test_board, player, slot, target
+                ):
+                    continue
+
+                # A power-up that immediately wins is always worth using.
+                if test_board.has_four(player):
+                    return slot, target
+
+                # Do not use a power-up that immediately gives the
+                # opponent a winning position.
+                if test_board.has_four(1 if player == 2 else 2):
+                    continue
+
+                if test_board.is_full():
+                    continue
+
+                score = self.best_followup_score(
+                    test_board, test_manager, player
                 )
 
-                value = max(value, score)
+                # Give Block a bonus if it blocks an opponent's winning column.
+                if powerup.name == "Block":
+                    opponent = 1 if player == 2 else 2
+
+                    if target in self.immediate_winning_columns(board, opponent):
+                        score += 1000
+
+                # Prefer power-ups that create a real improvement.
+                if score > best_score + 25:
+                    best_score = score
+                    best_choice = (slot, target)
+
+        return best_choice
+
+    def best_followup_score(self, board, manager, player):
+        """Score the best normal move available after a power-up."""
+        legal = manager.legal_columns(board, player)
+
+        if not legal:
+            return float("-inf")
+
+        best_score = float("-inf")
+
+        for column in legal:
+            test_board = copy.deepcopy(board)
+            row = test_board.drop_piece(column, player)
+
+            if row is None:
+                continue
+
+            if test_board.check_win(row, column, player):
+                return 100000
+
+            score = self.evaluate(test_board)
+
+            # Prefer moves that create multiple threats.
+            score += self.count_threats(test_board, player) * 20
+
+            opponent = 1 if player == 2 else 2
+            score -= self.count_threats(test_board, opponent) * 25
+
+            if score > best_score:
+                best_score = score
+
+        return best_score
+
+    def minimax(self, board, depth, alpha, beta, maximizing):
+        valid_columns = board.get_valid_columns()
+
+        if depth == 0 or not valid_columns or board.is_full():
+            return self.evaluate(board)
+
+        if maximizing:
+            value = float("-inf")
+
+            for column in self.order_moves(valid_columns):
+                test_board = copy.deepcopy(board)
+                row = test_board.drop_piece(column, AI_PIECE)
+
+                if row is None:
+                    continue
+
+                if test_board.check_win(row, column, AI_PIECE):
+                    return 100000 + depth
+
+                value = max(
+                    value,
+                    self.minimax(
+                        test_board, depth - 1,
+                        alpha, beta, False
+                    )
+                )
+
                 alpha = max(alpha, value)
 
                 if alpha >= beta:
@@ -110,150 +210,139 @@ class AIPlayer:
 
             return value
 
-        else:
-            value = math.inf
+        value = float("inf")
 
-            for column in valid_moves:
-                next_grid = self.copy_grid(grid)
-                row = self.drop_piece(next_grid, column, HUMAN_PIECE)
+        for column in self.order_moves(valid_columns):
+            test_board = copy.deepcopy(board)
+            row = test_board.drop_piece(column, HUMAN_PIECE)
 
-                score = self.minimax(
-                    next_grid, depth - 1, alpha, beta, True,
-                    row, column, HUMAN_PIECE
+            if row is None:
+                continue
+
+            if test_board.check_win(row, column, HUMAN_PIECE):
+                return -100000 - depth
+
+            value = min(
+                value,
+                self.minimax(
+                    test_board, depth - 1,
+                    alpha, beta, True
                 )
+            )
 
-                value = min(value, score)
-                beta = min(beta, value)
+            beta = min(beta, value)
 
-                if alpha >= beta:
-                    break
+            if alpha >= beta:
+                break
 
-            return value
+        return value
 
-    @staticmethod
-    def copy_grid(grid):
-        return [row[:] for row in grid]
-
-    @staticmethod
-    def available_moves(grid):
-        return [
-            column for column in range(COLUMNS)
-            if grid[0][column] == EMPTY
-        ]
-
-    @staticmethod
-    def drop_piece(grid, column, player):
-        for row in range(ROWS - 1, -1, -1):
-            if grid[row][column] == EMPTY:
-                grid[row][column] = player
-                return row
-
-        return None
-
-    @staticmethod
-    def order_moves(moves):
-        # Search central columns first to improve alpha-beta pruning.
-        center = COLUMNS // 2
-        return sorted(moves, key=lambda col: abs(col - center))
-
-    @staticmethod
-    def winning_move(grid, row, column, player):
-        directions = [
-            (0, 1),
-            (1, 0),
-            (1, 1),
-            (1, -1),
-        ]
-
-        for row_step, col_step in directions:
-            count = 1
-
-            for direction in (1, -1):
-                r = row + row_step * direction
-                c = column + col_step * direction
-
-                while (
-                        0 <= r < ROWS
-                        and 0 <= c < COLUMNS
-                        and grid[r][c] == player
-                ):
-                    count += 1
-                    r += row_step * direction
-                    c += col_step * direction
-
-            if count >= CONNECT_LENGTH:
-                return True
-
-        return False
-
-    @staticmethod
-    def evaluate_window(window):
+    def evaluate(self, board):
+        """Evaluate the board from the AI's perspective."""
+        grid = board.grid
         score = 0
 
-        if window.count(AI_PIECE) == 4:
-            score += 100
+        # Center control is useful in Connect Four.
+        center_column = COLUMNS // 2
 
-        elif (
-                window.count(AI_PIECE) == 3
-                and window.count(EMPTY) == 1
-        ):
-            score += 5
-
-        elif (
-                window.count(AI_PIECE) == 2
-                and window.count(EMPTY) == 2
-        ):
-            score += 2
-
-        if (
-                window.count(HUMAN_PIECE) == 3
-                and window.count(EMPTY) == 1
-        ):
-            score -= 8
-
-        return score
-
-    def evaluate(self, grid):
-        score = 0
-
-        # Favor the center column.
-        center = [
-            grid[row][COLUMNS // 2]
-            for row in range(ROWS)
-        ]
-        score += center.count(AI_PIECE) * 3
+        for row in range(ROWS):
+            if grid[row][center_column] == AI_PIECE:
+                score += 6
+            elif grid[row][center_column] == HUMAN_PIECE:
+                score -= 6
 
         # Horizontal windows.
         for row in range(ROWS):
-            for col in range(COLUMNS - CONNECT_LENGTH + 1):
-                window = grid[row][col:col + CONNECT_LENGTH]
+            for column in range(COLUMNS - 3):
+                window = [
+                    grid[row][column + i] for i in range(4)
+                ]
                 score += self.evaluate_window(window)
 
         # Vertical windows.
-        for row in range(ROWS - CONNECT_LENGTH + 1):
-            for col in range(COLUMNS):
+        for column in range(COLUMNS):
+            for row in range(ROWS - 3):
                 window = [
-                    grid[row + i][col]
-                    for i in range(CONNECT_LENGTH)
+                    grid[row + i][column] for i in range(4)
                 ]
                 score += self.evaluate_window(window)
 
-        # Diagonal down-right windows.
-        for row in range(ROWS - CONNECT_LENGTH + 1):
-            for col in range(COLUMNS - CONNECT_LENGTH + 1):
+        # Diagonal windows.
+        for row in range(ROWS - 3):
+            for column in range(COLUMNS - 3):
                 window = [
-                    grid[row + i][col + i]
-                    for i in range(CONNECT_LENGTH)
+                    grid[row + i][column + i] for i in range(4)
                 ]
                 score += self.evaluate_window(window)
 
-        # Diagonal up-right windows.
-        for row in range(ROWS - CONNECT_LENGTH + 1):
-            for col in range(COLUMNS - CONNECT_LENGTH + 1):
+        for row in range(3, ROWS):
+            for column in range(COLUMNS - 3):
                 window = [
-                    grid[row + CONNECT_LENGTH - 1 - i][col + i]
-                    for i in range(CONNECT_LENGTH)
+                    grid[row - i][column + i] for i in range(4)
                 ]
                 score += self.evaluate_window(window)
 
         return score
+
+    def evaluate_window(self, window):
+        ai_count = window.count(AI_PIECE)
+        human_count = window.count(HUMAN_PIECE)
+        empty_count = window.count(EMPTY)
+
+        if ai_count == 4:
+            return 100000
+        if human_count == 4:
+            return -100000
+
+        if ai_count == 3 and empty_count == 1:
+            return 100
+        if ai_count == 2 and empty_count == 2:
+            return 10
+
+        if human_count == 3 and empty_count == 1:
+            return -120
+        if human_count == 2 and empty_count == 2:
+            return -10
+
+        return 0
+
+    def count_threats(self, board, player):
+        """Count windows containing three of a player's pieces and one empty."""
+        grid = board.grid
+        count = 0
+
+        directions = (
+            (0, 1),
+            (1, 0),
+            (1, 1),
+            (-1, 1),
+        )
+
+        for row in range(ROWS):
+            for column in range(COLUMNS):
+                for dr, dc in directions:
+                    cells = []
+
+                    for i in range(CONNECT_LENGTH):
+                        r = row + dr * i
+                        c = column + dc * i
+
+                        if not (0 <= r < ROWS and 0 <= c < COLUMNS):
+                            break
+
+                        cells.append(grid[r][c])
+
+                    if len(cells) == CONNECT_LENGTH:
+                        if (
+                                cells.count(player) == 3
+                                and cells.count(EMPTY) == 1
+                        ):
+                            count += 1
+
+        return count
+
+    @staticmethod
+    def order_moves(columns):
+        """Try center columns first."""
+        center = COLUMNS // 2
+        return sorted(columns, key=lambda column: abs(column - center))

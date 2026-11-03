@@ -295,21 +295,61 @@ class powerupMode(classicMode):
         self.drop_for(self.current_player, column)
 
     def make_ai_move(self):
-        legal = self.powerups.legal_columns(self.board, 2)
+        player = 2
+
+        legal = self.powerups.legal_columns(self.board, player)
 
         if not legal:
             self.winner = 3
             return
 
-        column = self.ai.choose_move(self.board)
+        # First, decide whether a power-up would improve the AI's position.
+        choice = self.ai.choose_powerup(
+            self.board,
+            self.powerups,
+            player
+        )
 
-        # The AI doesn't know about Block yet (Evan's AI + power-ups
-        # task), so if it picks a blocked column, use the legal
-        # column closest to the center instead.
-        if column not in legal:
-            column = min(legal, key=lambda c: abs(c - COLUMNS // 2))
+        if choice is not None:
+            slot, target = choice
+            powerup = self.powerups.inventory[player][slot]
 
-        self.drop_for(2, column)
+            if self.powerups.use(
+                    self.board,
+                    player,
+                    slot,
+                    target
+            ):
+                self.message = f"AI used {powerup.name}!"
+
+                # Power-ups can immediately create a winning condition.
+                result = check_result(self.board, player)
+
+                if result != 0:
+                    self.winner = result
+                    return
+
+                if self.board.is_full():
+                    self.winner = 3
+                    return
+
+        # Recalculate legal columns because a power-up may have changed
+        # the board or blocked a column.
+        legal = self.powerups.legal_columns(self.board, player)
+
+        if not legal:
+            self.winner = 3
+            return
+
+        # Make the normal piece drop.
+        column = self.ai.choose_move(self.board, legal)
+
+        if column is None:
+            self.winner = 3
+            return
+
+        self.drop_for(player, column)
+
 
     def drop_for(self, player, column):
         """Drop a piece for player, collect a power-up, check the result."""
