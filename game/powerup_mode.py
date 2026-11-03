@@ -176,12 +176,12 @@ class powerupMode(classicMode):
 
         def distance(target):
             if target_type == TARGET_COLUMN:
-                x, _ = cell_center(0, target)
+                x, _ = self.cell_center(0, target)
                 return abs(x - mouse_x)
             if target_type == TARGET_ROW:
-                _, y = cell_center(target, 0)
+                _, y = self.cell_center(target, 0)
                 return abs(y - mouse_y)
-            x, y = cell_center(*target)
+            x, y = self.cell_center(*target)
             return (x - mouse_x) ** 2 + (y - mouse_y) ** 2
 
         closest = min(targets, key=distance)
@@ -352,6 +352,13 @@ class powerupMode(classicMode):
     # DRAWING
     # ==========================================
 
+    def cell_center(self, row, column):
+        """Pixel center of a board cell, using the renderer's layout numbers."""
+        x = self.renderer.piece_start_x + column * self.renderer.piece_spacing_x
+        y = self.renderer.piece_start_y - (ROWS - 1 - row) * self.renderer.piece_spacing_y
+
+        return round(x), round(y)
+
     def draw_overlay(self, screen):
         if self.show_hidden:
             self.draw_hidden_cells(screen)
@@ -367,7 +374,7 @@ class powerupMode(classicMode):
 
     def draw_hidden_cells(self, screen):
         for (row, column), powerup in self.powerups.hidden.items():
-            x, y = cell_center(row, column)
+            x, y = self.cell_center(row, column)
             pygame.draw.circle(screen, GREEN, (x, y), 10, 3)
 
     def draw_blocked_column(self, screen):
@@ -379,8 +386,8 @@ class powerupMode(classicMode):
         if column is None:
             return
 
-        x, top = cell_center(0, column)
-        _, bottom = cell_center(ROWS - 1, column)
+        x, top = self.cell_center(0, column)
+        _, bottom = self.cell_center(ROWS - 1, column)
         half = R.PIECE_SPACING_X / 2
 
         shade = pygame.Surface((int(half * 2), int(bottom - top + R.PIECE_SPACING_Y)), pygame.SRCALPHA)
@@ -396,8 +403,8 @@ class powerupMode(classicMode):
         chosen = targets[self.targeting["index"]]
 
         if powerup.target_type == TARGET_COLUMN:
-            x, top = cell_center(0, chosen)
-            _, bottom = cell_center(ROWS - 1, chosen)
+            x, top = self.cell_center(0, chosen)
+            _, bottom = self.cell_center(ROWS - 1, chosen)
             half = R.PIECE_SPACING_X / 2
             rect = pygame.Rect(x - half, top - R.PIECE_SPACING_Y / 2,
                                half * 2, bottom - top + R.PIECE_SPACING_Y)
@@ -405,8 +412,8 @@ class powerupMode(classicMode):
             return
 
         if powerup.target_type == TARGET_ROW:
-            left, y = cell_center(chosen, 0)
-            right, _ = cell_center(chosen, COLUMNS - 1)
+            left, y = self.cell_center(chosen, 0)
+            right, _ = self.cell_center(chosen, COLUMNS - 1)
             half_w = R.PIECE_SPACING_X / 2
             half_h = R.PIECE_SPACING_Y / 2
             rect = pygame.Rect(left - half_w, y - half_h,
@@ -417,20 +424,20 @@ class powerupMode(classicMode):
         radius = int(R.PIECE_SPACING_X * 0.42)
 
         for target in targets:
-            pygame.draw.circle(screen, GRAY, cell_center(*target), radius, 2)
+            pygame.draw.circle(screen, GRAY, self.cell_center(*target), radius, 2)
 
         # Piece Swap: keep showing the piece you already picked.
         if self.targeting["first"] is not None:
-            pygame.draw.circle(screen, GREEN, cell_center(*self.targeting["first"]), radius, 6)
+            pygame.draw.circle(screen, GREEN, self.cell_center(*self.targeting["first"]), radius, 6)
 
         # Bomb: outline the 3x3 blast area.
         if powerup.target_type == TARGET_ANY_PIECE:
-            x, y = cell_center(*chosen)
+            x, y = self.cell_center(*chosen)
             rect = pygame.Rect(0, 0, R.PIECE_SPACING_X * 3, R.PIECE_SPACING_Y * 3)
             rect.center = (x, y)
             pygame.draw.rect(screen, RED, rect, 4, border_radius=10)
 
-        pygame.draw.circle(screen, YELLOW, cell_center(*chosen), radius, 6)
+        pygame.draw.circle(screen, YELLOW, self.cell_center(*chosen), radius, 6)
 
     def draw_inventory(self, screen, player, x):
         active = player == self.current_player and self.winner == 0
@@ -485,13 +492,6 @@ def cell_order(target):
         return target
     row, column = target
     return (column, -row)
-
-
-def cell_center(row, column):
-    """Pixel center of a board cell, using the renderer's layout numbers."""
-    x = R.PIECE_START_X + column * R.PIECE_SPACING_X
-    y = R.PIECE_START_Y - (ROWS - 1 - row) * R.PIECE_SPACING_Y
-    return round(x), round(y)
 
 
 # Run this file directly to test Power-Up Mode on its own.
