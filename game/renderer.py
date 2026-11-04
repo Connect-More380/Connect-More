@@ -101,6 +101,9 @@ class Renderer:
         # Token spacing.
         self.piece_spacing_x = PIECE_SPACING_X
         self.piece_spacing_y = PIECE_SPACING_Y
+
+        self.piece_start_x = self.board_x + GRID_OFFSET_X
+        self.piece_start_y = self.board_y + board_h - GRID_OFFSET_Y
         
 
     def load_image(self, filename):
@@ -125,12 +128,16 @@ class Renderer:
         )
 
     def column_at_x(self, x):
-        if GRID_X <= x < GRID_X + GRID_WIDTH:
+        grid_x = self.piece_start_x - self.piece_spacing_x / 2
+        grid_width = self.piece_spacing_x * COLUMNS
+
+        if grid_x <= x < grid_x + grid_width:
             return int(
-                (x - GRID_X) / (GRID_WIDTH / COLUMNS)
+                (x - grid_x) / (grid_width / COLUMNS)
             )
 
         return None
+
 
     def draw(self, board, current_player, winner):
         # Background image.
