@@ -82,7 +82,14 @@ class classicMode:
         if key == pygame.K_ESCAPE:
             self.running = False
             return
-
+        if key == pygame.K_r:
+            self.__init__(
+                self.width,
+                self.height,
+                multiplayer=self.multiplayer,
+                difficulty=self.ai.difficulty if self.ai else "easy"
+        )
+            return
         # Ignore input while the AI is thinking or playing.
         if (
                 not self.multiplayer

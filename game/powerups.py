@@ -1,44 +1,3 @@
-"""
-Power-up framework for Connect-More Power-Up Mode.
-
-This file only contains game RULES. It has no pygame code,
-so every rule can be tested without opening a window
-(see tests/test_powerups.py).
-
-How the pieces fit together:
-
-    PowerUp          Base class. Describes one ability:
-                     its name, what the player must target,
-                     and what it does to the board.
-
-    RemovePiece,     The 8 abilities from the SRS. Each one
-    PieceSteal,      is a small subclass of PowerUp.
-    Block, PieceSwap,
-    RowClear, WildPiece,
-    Bomb, BoardFlip
-
-    PowerUpManager   Runs power-ups during a match: hides
-                     them on the board, tracks each
-                     player's inventory, enforces
-                     "one power-up per turn", and remembers
-                     which column is blocked.
-
-    check_result()   After a power-up changes the board,
-                     decides whether someone now has four
-                     in a row.
-
-Rules (from the SRS and team decisions, 10/29):
-    - 5 to 30 hidden power-ups per game (SRS req. 24).
-    - Each hidden cell gets a fixed ability at game start.
-    - Landing a dropped piece on a hidden cell adds that
-      power-up to the player's inventory (max 5). If the
-      inventory is full, the power-up stays hidden there.
-    - A player may use at most one power-up per turn,
-      before making their normal drop (SRS Figure 5).
-    - A used power-up is removed from the inventory
-      (SRS req. 28).
-"""
-
 import random
 
 from game.board import ROWS, COLUMNS
@@ -83,21 +42,11 @@ def all_pieces(board):
         if board.grid[row][column] != 0
     ]
 
-
-# ==========================================
 # BASE CLASS
-# ==========================================
+
 
 class PowerUp:
-    """Template that every power-up follows.
 
-    To add a new power-up:
-      1. Make a subclass of PowerUp.
-      2. Set name, description and target_type.
-      3. Write valid_targets() (if it needs a target).
-      4. Write apply().
-      5. Add the class to POWERUP_TYPES below.
-    """
 
     name = "Power-Up"
     description = ""
@@ -108,25 +57,20 @@ class PowerUp:
         return []
 
     def can_use(self, board, player, manager):
-        """SRS req. 26: a power-up can be used only when its
-        conditions are met. By default that means "there is
-        at least one legal target"."""
+
         if self.target_type == TARGET_NONE:
             return True
 
         return len(self.valid_targets(board, player, manager)) > 0
 
     def apply(self, board, player, target, manager):
-        """Change the game. Every subclass must write this."""
+
         raise NotImplementedError
 
     def __repr__(self):
         return self.name
 
-
-# ==========================================
 # POWER-UPS
-# ==========================================
 
 class RemovePiece(PowerUp):
     name = "Remove Piece"
@@ -272,8 +216,7 @@ class BoardFlip(PowerUp):
         board.apply_gravity()
 
 
-# Every power-up that can appear on the board.
-# To add a new one, write the class and add it here.
+
 POWERUP_TYPES = [
     RemovePiece,
     PieceSteal,
@@ -285,10 +228,8 @@ POWERUP_TYPES = [
     BoardFlip,
 ]
 
-
-# ==========================================
 # MANAGER
-# ==========================================
+
 
 class PowerUpManager:
     """Keeps track of all power-up state for one match."""
@@ -298,7 +239,6 @@ class PowerUpManager:
         self.rng = rng or random.Random()
         self.powerup_types = powerup_types or POWERUP_TYPES
 
-        # Keep the count inside the SRS range of 5 to 30.
         self.count = max(MIN_POWERUPS, min(MAX_POWERUPS, count))
 
         self.hidden = {}                 # (row, column) -> PowerUp
@@ -324,8 +264,6 @@ class PowerUpManager:
             for cell in chosen_cells
         }
 
-    # ---------- collecting ----------
-
     def collect(self, row, column, player):
         """Call right after a piece is dropped at (row, column).
 
@@ -343,8 +281,6 @@ class PowerUpManager:
         powerup = self.hidden.pop(cell)
         self.inventory[player].append(powerup)
         return powerup
-
-    # ---------- turns ----------
 
     def start_turn(self, player):
         self.used_this_turn = False
@@ -368,7 +304,6 @@ class PowerUpManager:
         # let the player use it rather than get stuck.
         return unblocked or open_columns
 
-    # ---------- using ----------
 
     def usable_slots(self, board, player):
         """Inventory slot numbers the player could use right now."""
@@ -409,10 +344,7 @@ class PowerUpManager:
         self.used_this_turn = True
         return True
 
-
-# ==========================================
 # RESULT CHECK AFTER A POWER-UP
-# ==========================================
 
 def check_result(board, player):
     """Check the whole board after `player` uses a power-up.
