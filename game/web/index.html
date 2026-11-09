@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Connect More</title>
+<style>
+  @font-face {
+    font-family: "Pixeloid";
+    src: url("/fonts/PixeloidSans-Bold.ttf") format("truetype");
+    font-weight: 100 900;
+    font-display: swap;
+  }
+  :root {
+    --bg: #141828; --panel: #1f2438; --panel2: #2a3050; --text: #fff; --muted: #8c91a0;
+    --red: #e63741; --yellow: #ffdc32; --green: #3cdc78; --amber: #ffb02e;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Pixeloid", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; }
+  button { font-family: inherit; }
+  body { display: flex; justify-content: center;
+    padding: max(10px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom)); }
+  #app { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 12px; }
+  .screen { display: none; flex-direction: column; gap: 12px; }
+  .screen.on { display: flex; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 1.05rem; margin: 0; letter-spacing: .05em; }
+  h1 .r { color: var(--red); } h1 .y { color: var(--yellow); }
+  .chip { padding: 4px 12px; border-radius: 999px; font-weight: 800; font-size: .85rem; background: var(--panel2); }
+  .chip.p1 { background: var(--red); } .chip.p2 { background: var(--yellow); color: #000; }
+
+  .note { text-align: center; color: var(--muted); font-size: .95rem; padding: 4px 8px; }
+  .big { text-align: center; font-size: 1.4rem; font-weight: 800; padding: 18px 10px; background: var(--panel); border-radius: 14px; }
+
+  button { font: inherit; color: var(--text); border: 0; border-radius: 14px; cursor: pointer; }
+  button:disabled { opacity: .35; cursor: default; }
+  .cta { height: 64px; font-size: 1.25rem; font-weight: 800; background: var(--yellow); color: #000; width: 100%; }
+  .cta.green { background: var(--green); }
+  .ghost { height: 52px; font-size: 1.05rem; font-weight: 700; background: var(--panel2); width: 100%; }
+
+  /* menu */
+  .row { background: var(--panel); border-radius: 14px; padding: 10px; }
+  .row.off { opacity: .4; }
+  .row h2 { margin: 0 0 8px; font-size: .8rem; letter-spacing: .08em; color: var(--muted); }
+  .opts { display: grid; gap: 8px; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .opts button { height: 50px; background: var(--panel2); font-weight: 700; font-size: 1rem; }
+  .opts button.sel { background: var(--yellow); color: #000; }
+
+  /* turn buttons */
+  #turns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .turn { height: 62px; font-size: 1.15rem; font-weight: 800; letter-spacing: .06em; background: var(--panel);
+    color: var(--muted); border-radius: 14px; display: flex; align-items: center; justify-content: center;
+    border: 3px solid transparent; transition: background .15s, color .15s; }
+  #t-you.on { background: var(--green); color: #000; border-color: #fff; }
+  #t-opp.on { background: var(--amber); color: #000; border-color: #fff; }
+
+  #msg { text-align: center; min-height: 2.6em; font-size: .95rem; color: #dfe3f0; display: flex; align-items: center; justify-content: center; }
+
+  /* cards */
+  #cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .slot { aspect-ratio: 5 / 7; border-radius: 10px; border: 2px dashed var(--panel2); position: relative; overflow: hidden; padding: 0; background: transparent; }
+  .slot.full { border: 2px solid var(--panel2); background: var(--panel); }
+  .slot.use { border-color: var(--green); box-shadow: 0 0 10px rgba(60,220,120,.5); }
+  .slot img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .slot.full:not(.use) img { filter: grayscale(.8) brightness(.7); }
+  .slot b { position: absolute; left: 0; right: 0; bottom: 0; font-size: .6rem; line-height: 1.1; padding: 3px 2px;
+    background: rgba(0,0,0,.65); text-align: center; }
+  #cardhint { text-align: center; font-size: .8rem; color: var(--muted); min-height: 1.2em; margin-top: -4px; }
+
+  /* controls */
+  #pad { display: flex; flex-direction: column; gap: 10px; }
+  #moves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .move { height: 96px; font-size: 1.2rem; font-weight: 900; background: var(--panel2); color: var(--text);
+    display: flex; align-items: center; justify-content: center; gap: 12px; touch-action: manipulation; }
+  .move:active:not(:disabled) { background: var(--yellow); color: #000; }
+  .move::before { content: ""; border-style: solid; border-width: 14px 22px 14px 0; border-color: transparent currentColor transparent transparent; }
+  #right::before { display: none; }
+  #right::after { content: ""; border-style: solid; border-width: 14px 0 14px 22px; border-color: transparent transparent transparent currentColor; }
+  #drop { height: 80px; font-size: 1.4rem; font-weight: 900; background: var(--green); color: #000; }
+  #cancel { height: 52px; font-size: 1rem; font-weight: 800; background: var(--red); display: none; }
+
+  #conn { text-align: center; font-size: .8rem; color: var(--amber); min-height: 1em; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- connecting -->
+  <section class="screen on" id="s-connecting">
+    <header><h1><span>C</span><span class="r">o</span>nnectM<span class="y">o</span>re</h1></header>
+    <div class="big">Connecting&hellip;</div>
+  </section>
+
+  <!-- title / attract: nothing to control yet -->
+  <section class="screen" id="s-idle">
+    <header><h1>C<span class="r">o</span>nnectM<span class="y">o</span>re</h1><span class="chip" id="chip-idle"></span></header>
+    <div class="big" id="idle-text">Phone connected!</div>
+    <button class="cta" id="wake">OPEN MENU</button>
+  </section>
+
+  <!-- setup menu (mirrors the kiosk menu) -->
+  <section class="screen" id="s-menu">
+    <header><h1>C<span class="r">o</span>nnectM<span class="y">o</span>re</h1><span class="chip" id="chip-menu"></span></header>
+    <div id="menu-note" class="note"></div>
+    <div id="menu-rows"></div>
+    <button class="cta" id="start">START GAME</button>
+  </section>
+
+  <!-- controller -->
+  <section class="screen" id="s-game">
+    <header><h1>C<span class="r">o</span>nnectM<span class="y">o</span>re</h1><span class="chip" id="chip-game"></span></header>
+    <div id="turns"><div class="turn" id="t-you">YOU</div><div class="turn" id="t-opp">OPPONENT</div></div>
+    <div id="msg"></div>
+    <div id="cardwrap">
+      <div id="cards"></div>
+      <div id="cardhint"></div>
+    </div>
+    <div id="pad">
+      <div id="moves">
+        <button class="move" id="left" type="button">LEFT</button>
+        <button class="move" id="right" type="button">RIGHT</button>
+      </div>
+      <button id="drop" type="button">DROP</button>
+      <button id="cancel" type="button">CANCEL</button>
+    </div>
+    <div id="over" style="display:none">
+      <div class="big" id="over-text"></div>
+      <div style="display:grid;gap:10px;margin-top:10px">
+        <button class="cta green" id="rematch">PLAY AGAIN</button>
+        <button class="ghost" id="quit">MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- spectator / seat is on the kiosk -->
+  <section class="screen" id="s-watch">
+    <header><h1>C<span class="r">o</span>nnectM<span class="y">o</span>re</h1><span class="chip" id="chip-watch"></span></header>
+    <div class="big" id="watch-text"></div>
+  </section>
+
+  <div id="conn"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var SLOTS = 5;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---- client id (identifies this phone to the kiosk) -------------------
+  function makeId() {
+    var a = new Uint8Array(12), s = "";
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    for (var i = 0; i < a.length; i++) s += ("0" + a[i].toString(16)).slice(-2);
+    return s;
+  }
+  var CID;
+  try { CID = localStorage.getItem("cm-id"); if (!CID) { CID = makeId(); localStorage.setItem("cm-id", CID); } }
+  catch (e) { CID = makeId(); }
+  var q = "?c=" + encodeURIComponent(CID);
+
+  var state = null, es = null;
+
+  function post(cmd) {
+    return fetch("/api/cmd" + q, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cmd) }).catch(function () {});
+  }
+  function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+  // ---- static DOM ---------------------------------------------------------
+  var cardsEl = $("cards"), slotEls = [];
+  for (var i = 0; i < SLOTS; i++) {
+    (function (slot) {
+      var b = document.createElement("button"); b.className = "slot"; b.type = "button";
+      b.onclick = function () {
+        var inv = myInventory();
+        if (!inv[slot] || !inv[slot].usable || !canAct() || state.targeting) return;
+        post({ type: "power", slot: slot }); buzz(20);
+      };
+      cardsEl.appendChild(b); slotEls.push(b);
+    })(i);
+  }
+
+  $("wake").onclick = function () { post({ type: "wake" }); };
+  $("start").onclick = function () { post({ type: "menu", action: "start" }); buzz(30); };
+  $("drop").onclick = function () { post({ type: "drop" }); buzz(30); };
+  $("cancel").onclick = function () { post({ type: "cancel" }); };
+  $("rematch").onclick = function () { post({ type: "rematch" }); };
+  $("quit").onclick = function () { post({ type: "quit" }); };
+
+  // ---- LEFT / RIGHT buttons (tap = one step, hold = repeat) -----------------
+  var held = 0, timer = null;
+
+  function step() { post({ type: "move", dir: held }); buzz(8); }
+  function repeat() { if (!held) return; step(); timer = setTimeout(repeat, 170); }
+  function stopHold() { held = 0; clearTimeout(timer); }
+  function wireMove(id, d) {
+    var el = $(id);
+    el.addEventListener("pointerdown", function (ev) {
+      if (el.disabled || !canAct()) return;
+      ev.preventDefault();
+      held = d; step(); timer = setTimeout(repeat, 350);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) {
+      el.addEventListener(n, stopHold);
+    });
+    el.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+  }
+  wireMove("left", -1);
+  wireMove("right", 1);
+  document.addEventListener("visibilitychange", stopHold);
+
+  // ---- helpers -------------------------------------------------------------
+  function seatKind(seat) { return state && state.seats ? state.seats[String(seat)] : null; }
+  function canAct() { return !!state && state.phase === "playing" && state.turn === state.you && seatKind(state.you) === "phone"; }
+  function myInventory() { return (state && state.inventory && state.inventory[String(state.you)]) || []; }
+
+  function show(id) {
+    ["s-connecting", "s-idle", "s-menu", "s-game", "s-watch"].forEach(function (s) {
+      $(s).className = "screen" + (s === id ? " on" : "");
+    });
+  }
+  function setChip(id) {
+    var el = $(id), you = state.you;
+    el.textContent = you ? "Player " + you : "Watching";
+    el.className = "chip" + (you ? " p" + you : "");
+  }
+
+  // ---- render --------------------------------------------------------------
+  function renderMenu() {
+    var m = state.menu, mine = state.you === 1;
+    $("menu-note").textContent = mine ? "Choose your settings, then press START GAME."
+      : (state.you === 2 ? "Player 1 is choosing the settings\u2026" : "Watch the kiosk screen.");
+    var labels = { players: "PLAYERS", ruleset: "GAME MODE", slider: "POWER-UP DENSITY", difficulty: "DIFFICULTY" };
+    var holder = $("menu-rows"); holder.textContent = "";
+    ["players", "ruleset", "slider", "difficulty"].forEach(function (row) {
+      var enabled = m.enabled[row], wrap = document.createElement("div");
+      wrap.className = "row" + (enabled ? "" : " off"); wrap.style.marginBottom = "10px";
+      var h = document.createElement("h2"); h.textContent = labels[row]; wrap.appendChild(h);
+      var opts = document.createElement("div"); opts.className = "opts";
+      m.options[row].forEach(function (label, index) {
+        var b = document.createElement("button"); b.type = "button"; b.textContent = label;
+        b.className = m.selected[row] === index ? "sel" : "";
+        b.disabled = !enabled || !mine;
+        b.onclick = function () { post({ type: "menu", action: "set", row: row, index: index }); buzz(10); };
+        opts.appendChild(b);
+      });
+      wrap.appendChild(opts); holder.appendChild(wrap);
+    });
+    $("start").style.display = mine ? "block" : "none";
+    setChip("chip-menu");
+  }
+
+  function renderGame() {
+    var s = state, you = s.you, over = s.phase === "over";
+    setChip("chip-game");
+
+    var yourTurn = s.phase === "playing" && s.turn === you;
+    $("t-you").className = "turn" + (yourTurn ? " on" : "");
+    $("t-opp").className = "turn" + (s.phase === "playing" && !yourTurn ? " on" : "");
+
+    var msg = s.message || "";
+    if (s.targeting && yourTurn) {
+      msg = /Enter to confirm/.test(msg)
+        ? s.targeting.name + ": use LEFT and RIGHT to pick a target, then press CONFIRM"
+        : msg + " (CONFIRM when ready)";
+    } else if (!msg && s.phase === "playing") {
+      msg = yourTurn ? "Your turn" : "Waiting for your opponent\u2026";
+    }
+    $("msg").textContent = over ? "" : msg;
+
+    // power-up cards (Power-up mode only)
+    var power = s.ruleset === "powerup";
+    $("cardwrap").style.display = power ? "block" : "none";
+    if (power) {
+      var inv = myInventory(), hint = "";
+      slotEls.forEach(function (el, i) {
+        var card = inv[i];
+        el.textContent = "";
+        if (card) {
+          var img = document.createElement("img");
+          img.src = "/cards/" + card.slug + ".png"; img.alt = card.name;
+          var label = document.createElement("b"); label.textContent = card.name;
+          el.appendChild(img); el.appendChild(label);
+          el.className = "slot full" + (card.usable && yourTurn && !s.targeting ? " use" : "");
+          el.title = card.description;
+          if (card.usable && yourTurn && !s.targeting && !hint) hint = "Tap a green card to use it";
+        } else { el.className = "slot"; el.title = ""; }
+      });
+      $("cardhint").textContent = inv.length ? hint : "Find hidden power-ups on the board (max " + SLOTS + ")";
+    }
+
+    // controls
+    $("left").disabled = $("right").disabled = !canAct();
+    $("drop").textContent = s.targeting ? "CONFIRM" : "DROP";
+    $("drop").disabled = !canAct();
+    $("cancel").style.display = (s.targeting && yourTurn) ? "block" : "none";
+    if (!canAct()) stopHold();
+
+    // game over
+    $("over").style.display = over ? "block" : "none";
+    $("pad").style.display = over ? "none" : "flex";
+    if (over) {
+      $("over-text").textContent = s.winner === 3 ? "It's a draw!" :
+        (s.winner === you ? "You win! \uD83C\uDF89" : "You lost this one.");
+    }
+  }
+
+  function render() {
+    if (!state) return;
+    var s = state;
+    $("conn").textContent = "";
+
+    if (s.phase === "idle") {
+      setChip("chip-idle");
+      $("idle-text").textContent = s.you === 1 ? "Phone connected!" :
+        (s.you === 2 ? "Connected! Waiting for Player 1\u2026" : "Both seats are taken. Watch the kiosk.");
+      $("wake").style.display = s.you === 1 ? "block" : "none";
+      show("s-idle");
+    } else if (s.phase === "setup") {
+      renderMenu(); show("s-menu");
+    } else {
+      var kind = s.you ? seatKind(s.you) : null;
+      if (kind !== "phone") {
+        setChip("chip-watch");
+        $("watch-text").textContent = !s.you ? "Both seats are taken. Watch the kiosk screen."
+          : (kind === "ai" ? "This is a one-player game. Watch the kiosk screen."
+                           : "You are playing on the kiosk screen this round.");
+        show("s-watch");
+      } else { renderGame(); show("s-game"); }
+    }
+  }
+
+  // ---- connection ----------------------------------------------------------
+  function connect() {
+    es = new EventSource("/api/events" + q);
+    es.onmessage = function (e) { state = JSON.parse(e.data); render(); };
+    es.onerror = function () { $("conn").textContent = "Connection lost. Reconnecting\u2026"; };
+  }
+  connect();
+})();
+</script>
+</body>
+</html>

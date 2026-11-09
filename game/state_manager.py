@@ -15,12 +15,15 @@ class ModeState:
 
     def enter(self, **kwargs):
         settings = self.app.game_settings
+        # Which seats are controlled by phones (decided by the setup menu).
+        seats = settings.get("seats") or {1: "kiosk", 2: "kiosk"}
 
         if self.mode_name == "attract":
             # Attract mode controls its own AI-vs-AI gameplay.
             self.game = AttractMode(
                 self.app.width,
                 self.app.height,
+                net=self.app.net,
             )
 
         elif self.mode_name == "classic":
@@ -29,6 +32,8 @@ class ModeState:
                 self.app.height,
                 multiplayer=settings.get("mode") == "local",
                 difficulty=settings.get("difficulty", "normal"),
+                net=self.app.net if "phone" in seats.values() else None,
+                seats=seats,
             )
 
         elif self.mode_name == "powerup":
@@ -37,6 +42,8 @@ class ModeState:
                 self.app.height,
                 multiplayer=settings.get("mode") == "local",
                 difficulty=settings.get("difficulty", "normal"),
+                net=self.app.net if "phone" in seats.values() else None,
+                seats=seats,
             )
 
     def handle_event(self, event):
@@ -56,18 +63,26 @@ class ModeState:
         try:
             self.game.run()
         finally:
-            # Return to the appropriate screen when the mode exits.
+            # Tell phones the game is over and clear the seat assignment.
+            if self.app.net is not None:
+                self.app.net.publish({"phase": "idle"})
+            self.app.game_settings.pop("seats", None)
+
+            # Return to the appropriate screen when the mode exits. A phone
+            # player pressing MENU after game over goes straight to setup.
             if self.app.running:
                 if self.mode_name == "attract":
                     self.app.gameStateManager.set_state("setup")
                 else:
-                    self.app.gameStateManager.set_state("attract")
+                    self.app.gameStateManager.set_state(
+                        getattr(self.game, "exit_to", "attract")
+                    )
 
 
 class GameStateManager:
     """Manages the title, attract demo, setup menu, and game modes."""
 
-    def __init__(self, app, initial_state="title"):
+    def __init__(self, app, initial_state="attract"):
         self.app = app
 
         self.states = {

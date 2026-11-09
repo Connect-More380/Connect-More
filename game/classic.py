@@ -15,7 +15,9 @@ class classicMode:
             width,
             height,
             multiplayer=False,
-            difficulty="easy"
+            difficulty="easy",
+            net=None,
+            seats=None,
     ):
         self.width = width
         self.height = height
@@ -36,10 +38,20 @@ class classicMode:
         self.ai_move_timer = 0
         self.ai_move_delay = MOVE_DELAY
 
+        # Phone play. net is None for kiosk-only games, so Classic Mode
+        # behaves exactly as before. seats maps player number to
+        # "phone" or "kiosk".
+        self.net = net
+        self.seats = seats or {1: "kiosk", 2: "kiosk"}
+        self.net_font = pygame.font.Font(None, 28)
+        self.phone_input = False   # True only while applying a phone command
+        self.exit_to = "attract"   # where ModeState goes when this mode ends
+
     def run(self):
         while self.running:
             self.clock.tick(FPS)
             self.handle_events()
+            self.process_network()
 
             # Wait before the AI makes its move.
             if (
@@ -61,6 +73,8 @@ class classicMode:
                 self.current_player,
                 self.winner
             )
+            self.draw_net_overlay()
+            self.publish_state()
 
             pygame.display.flip()
 
@@ -83,18 +97,20 @@ class classicMode:
             self.running = False
             return
         if key == pygame.K_r:
-            self.__init__(
-                self.width,
-                self.height,
-                multiplayer=self.multiplayer,
-                difficulty=self.ai.difficulty if self.ai else "easy"
-        )
+            self.restart()
             return
         # Ignore input while the AI is thinking or playing.
         if (
                 not self.multiplayer
                 and self.current_player == 2
         ) or self.winner != 0:
+            return
+
+        # A phone owns this turn; the kiosk keyboard must not play it.
+        if (
+                self.seats.get(self.current_player) == "phone"
+                and not self.phone_input
+        ):
             return
 
         if key in (pygame.K_LEFT, pygame.K_a):
@@ -115,6 +131,9 @@ class classicMode:
                 not self.multiplayer
                 and self.current_player == 2
         ) or self.winner != 0:
+            return
+
+        if self.seats.get(self.current_player) == "phone":
             return
 
         column = self.renderer.column_at_x(mouse_x)
@@ -173,3 +192,123 @@ class classicMode:
 
         else:
             self.current_player = 1
+
+    # ==========================================
+    # PHONE CONTROLLER
+    # ==========================================
+    # A phone sends the same intents as the keyboard (left, right, drop,
+    # power-up 1-5, cancel). They are turned into key presses and go through
+    # handle_key, so Classic and Power-Up rules live in exactly one place.
+
+    def restart(self):
+        """Start a fresh game with the same settings, seats and phones."""
+        self.__init__(
+            self.width,
+            self.height,
+            multiplayer=self.multiplayer,
+            difficulty=self.ai.difficulty if self.ai else "easy",
+            net=self.net,
+            seats=self.seats,
+        )
+
+    def process_network(self):
+        """Apply commands queued by phones. The kiosk stays authoritative."""
+        if self.net is None:
+            return
+
+        for event in self.net.poll():
+            if event[0] != "cmd":
+                continue
+            _, seat, command = event
+            if self.seats.get(seat) == "phone":
+                self.handle_remote_command(seat, command)
+
+    def press_from_phone(self, key):
+        self.phone_input = True
+        try:
+            self.handle_key(key)
+        finally:
+            self.phone_input = False
+
+    def handle_remote_command(self, seat, command):
+        kind = command["type"]
+
+        # After game over either phone can rematch or go back to the menu.
+        if kind == "rematch":
+            if self.winner != 0:
+                self.restart()
+            return
+
+        if kind == "quit":
+            if self.winner != 0:
+                self.exit_to = "setup"
+                self.running = False
+            return
+
+        # Everything else is only accepted from the player whose turn it is.
+        if self.winner != 0 or seat != self.current_player:
+            return
+
+        if kind == "move":
+            self.press_from_phone(
+                pygame.K_LEFT if command["dir"] < 0 else pygame.K_RIGHT
+            )
+
+        elif kind == "drop":
+            self.press_from_phone(pygame.K_RETURN)
+
+    def snapshot(self):
+        """Everything a phone needs to draw the controller."""
+        return {
+            "phase": "over" if self.winner != 0 else "playing",
+            "ruleset": "classic",
+            "turn": self.current_player,
+            "winner": self.winner,
+            "cursor": self.renderer.cursor_column,
+            "seats": {str(seat): kind for seat, kind in self.seats.items()},
+            "message": "",
+        }
+
+    def publish_state(self):
+        if self.net is not None:
+            self.net.publish(self.snapshot())
+
+    def draw_net_overlay(self):
+        """Phone status at the bottom of the kiosk screen."""
+        if self.net is None:
+            return
+
+        screen = self.renderer.screen
+        height = screen.get_height()
+        width = screen.get_width()
+
+        colors = {1: (230, 55, 65), 2: (255, 220, 50)}
+        missing = []
+        for seat, left in ((1, True), (2, False)):
+            kind = self.seats[seat]
+            if kind == "phone":
+                online = self.net.is_connected(seat)
+                state = "phone" if online else "phone (reconnecting...)"
+                if not online:
+                    missing.append(seat)
+            elif kind == "ai":
+                state = "computer"
+            else:
+                state = "this screen"
+            text = self.net_font.render(f"Player {seat}: {state}", True, colors[seat])
+            rect = text.get_rect(bottom=height - 14)
+            if left:
+                rect.left = 20
+            else:
+                rect.right = width - 20
+            screen.blit(text, rect)
+
+        # A phone dropped out: show the QR so it (or a new phone) can rejoin.
+        if missing and self.winner == 0:
+            from game.join_panel import draw_join_panel
+
+            draw_join_panel(
+                screen, self.net,
+                f"Player {missing[0]}: scan\nto reconnect",
+                corner="topright",
+            )

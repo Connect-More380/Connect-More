@@ -1,0 +1,6 @@
+#!/Users/abhigya/Documents/all/uni/semyys/thSem/CSC380/Project380/Connect-More/venv/bin/python3.12
+import sys
+from segno.cli import main
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(main())

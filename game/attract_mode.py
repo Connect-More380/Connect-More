@@ -1,6 +1,8 @@
 import pygame
 import sys
 from game.classic import classicMode
+from game.input import to_action
+from game import renderer as R
 from game.powerup_mode import powerupMode
 from game.AI import AIPlayer
 
@@ -8,14 +10,17 @@ from game.powerups import check_result
 
 
 FPS = 60
+BOARD_SCALE = 0.8   # the demo board is 20% smaller than a real game's
+TITLE_MAX_SIZE = 72
 MOVE_DELAY = 0.2
 RESTART_DELAY = 2.0
 
 
 class AttractMode:
-    def __init__(self, width, height):
+    def __init__(self, width, height, net=None):
         self.width = width
         self.height = height
+        self.net = net
 
         self.clock = pygame.time.Clock()
 
@@ -42,6 +47,7 @@ class AttractMode:
 
         self.game.current_player = 1
         self.game.winner = 0
+        self.game.renderer.set_scale(BOARD_SCALE)
 
         self.ruleset = "classic"
 
@@ -55,6 +61,7 @@ class AttractMode:
 
         self.game.current_player = 1
         self.game.winner = 0
+        self.game.renderer.set_scale(BOARD_SCALE)
 
         self.ruleset = "powerup"
 
@@ -63,6 +70,7 @@ class AttractMode:
             delta_time = self.clock.tick(FPS) / 1000
 
             self.handle_events()
+            self.process_network()
 
             if self.game.winner == 0:
                 self.move_timer += delta_time
@@ -77,24 +85,95 @@ class AttractMode:
                 if self.restart_timer >= RESTART_DELAY:
                     self.reset_game()
 
-            self.game.renderer.draw(
-                self.game.board,
-                self.game.current_player,
-                self.game.winner
-            )
+            self.draw_scene()
 
             if self.ruleset == "powerup":
                 self.game.draw_overlay(self.game.renderer.screen)
 
+            self.draw_phone_panel()
+
             pygame.display.flip()
 
         return
+
+    def draw_scene(self):
+        """Title on top, AI vs AI game below it (this is the start screen)."""
+        renderer = self.game.renderer
+        screen = renderer.screen
+
+        # Same layers as Renderer.draw, minus its plain "Connect More"
+        # label and win text: the styled title below replaces them.
+        screen.blit(renderer.background, (R.BACKGROUND_X, R.BACKGROUND_Y))
+        renderer.draw_pieces(self.game.board)
+        screen.blit(renderer.board_image, (renderer.board_x, renderer.board_y))
+        renderer.draw_cursor(self.game.current_player, self.game.winner)
+
+        self.draw_title(screen, renderer)
+
+    def draw_title(self, screen, renderer):
+        from game.states import draw_colored_title, load_font
+
+        # The cursor piece floats above the board; keep the title above it.
+        cursor_half = renderer.player1_image.get_height() * R.CURSOR_SCALE / 2
+        cursor_top = (
+            renderer.piece_start_y
+            - R.ROWS * renderer.piece_spacing_y
+            - renderer.cursor_y_offset
+            - cursor_half
+        )
+        band = max(0, cursor_top - 8)
+
+        # Largest font (up to TITLE_MAX_SIZE) whose line height fits the band.
+        size = TITLE_MAX_SIZE
+        font = load_font(size)
+        while size > 20 and font.get_height() > band:
+            size -= 2
+            font = load_font(size)
+
+        top = max(4, int((band - font.get_height()) / 2))
+        draw_colored_title(screen, font, top)
+
+    def process_network(self):
+        """A phone connecting (or tapping "open menu") leaves the demo."""
+        if self.net is None:
+            return
+
+        self.net.publish({"phase": "idle"})
+
+        for event in self.net.poll():
+            if event[0] == "connect" or (
+                    event[0] == "cmd" and event[2]["type"] == "wake"
+            ):
+                self.running = False  # ModeState then opens the setup menu
+
+    def draw_phone_panel(self):
+        if self.net is None:
+            return
+
+        from game.join_panel import draw_join_panel, draw_connected_badge
+
+        screen = self.game.renderer.screen
+        if self.net.connected_seats():
+            draw_connected_badge(screen)
+        else:
+            draw_join_panel(screen, self.net, "Use your phone\nas the controller")
 
     def handle_events(self):
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 pygame.quit()
                 sys.exit()
+
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                # Touch/click opens the menu. The old "touch anywhere to
+                # start" screen is gone, so this is the kiosk-only way in.
+                self.running = False
+
+            elif event.type == pygame.JOYBUTTONDOWN or (
+                    event.type == pygame.KEYDOWN
+                    and to_action(event) == "select"
+            ):
+                self.running = False
 
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_m:

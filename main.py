@@ -1,6 +1,10 @@
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor"))
+
 import pygame
 
-import pygame_gui
 from game.game import Game
 
 WIDTH = 100

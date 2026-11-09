@@ -86,6 +86,25 @@ class TitleScreenState(State):
         elif event.type == pygame.MOUSEBUTTONDOWN:
             self.app.gameStateManager.set_state("attract")
 
+    def enter(self, **kwargs):
+        if self.app.net is not None:
+            self.app.net.publish({"phase": "idle"})
+
+    def update(self, dt):
+        net = self.app.net
+        if net is None:
+            return
+
+        net.publish({"phase": "idle"})
+
+        # A phone connecting (or tapping "open menu") skips straight to setup.
+        for event in net.poll():
+            if event[0] == "connect" or (
+                    event[0] == "cmd" and event[2]["type"] == "wake"
+            ):
+                self.app.gameStateManager.set_state("setup")
+                return
+
     def draw(self, screen):
         screen.fill(BG)
 
@@ -108,3 +127,14 @@ class TitleScreenState(State):
                 )
             ),
         )
+
+        from game.join_panel import draw_join_panel, draw_connected_badge
+
+        net = self.app.net
+        if net is not None:
+            if net.connected_seats():
+                draw_connected_badge(screen)
+            else:
+                draw_join_panel(
+                    screen, net, "Use your phone\nas the controller"
+                )
