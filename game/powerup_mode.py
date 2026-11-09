@@ -1,43 +1,11 @@
-"""
-Power-Up Mode for Connect-More.
 
-Instead of copying classic.py, this class INHERITS from
-classicMode. That means it automatically gets everything
-Classic Mode already does (the board, the renderer, the AI,
-moving the cursor, quitting with Esc), and only changes the
-parts that are different in Power-Up Mode:
-
-    __init__          also creates a PowerUpManager
-    run               also draws the power-up overlay
-    handle_key        adds keys 1-5 (use power-up) and targeting
-    handle_mouse_click  lets you click a target
-    make_move /       drops also collect power-ups and
-    make_ai_move        respect blocked columns
-
-All of the power-up RULES live in game/powerups.py.
-This file only connects those rules to the screen and input.
-
-Controls:
-    Left / Right        move the cursor
-    Space / Enter       drop a piece
-    1 - 5               use the power-up in that inventory slot
-      while targeting:  Left/Right/Up/Down = change target,
-                        Enter/Space = confirm, Backspace = cancel
-    H                   show hidden power-up cells (debug only)
-    Esc                 quit
-
-Run it on its own for testing (from the project folder):
-    python -m game.powerup_mode            (vs AI)
-    python -m game.powerup_mode two        (two players, one keyboard)
-"""
 
 import sys
 
 import pygame
-
+from game import renderer as R
 from game.classic import classicMode, FPS
 from game.board import ROWS, COLUMNS
-from game import renderer as R
 from game.powerups import (
     PowerUpManager,
     MAX_INVENTORY,
@@ -71,12 +39,13 @@ class powerupMode(classicMode):
             height,
             multiplayer=False,
             difficulty="easy",
-            powerup_count=10,
+            powerup_count=30,
             show_hidden=False
+
     ):
         # Let classicMode set up the board, renderer, AI, etc.
         super().__init__(width, height, multiplayer, difficulty)
-
+        self.powerup_count = powerup_count
         self.powerups = PowerUpManager(powerup_count)
         self.powerups.place_hidden()
 
@@ -90,10 +59,7 @@ class powerupMode(classicMode):
         self.small_font = pygame.font.Font(None, 28)
         self.tiny_font = pygame.font.Font(None, 22)
 
-    # ==========================================
     # MAIN LOOP
-    # ==========================================
-    # Same as classicMode.run, plus draw_overlay().
 
     def run(self):
         while self.running:
@@ -122,16 +88,22 @@ class powerupMode(classicMode):
 
             pygame.display.flip()
 
-    # ==========================================
     # INPUT
-    # ==========================================
-
     def is_human_turn(self):
         if self.winner != 0:
             return False
         return self.multiplayer or self.current_player == 1
 
     def handle_key(self, key):
+        if key == pygame.K_r:
+            self.__init__(
+                self.width,
+                self.height,
+                multiplayer=self.multiplayer,
+                difficulty=self.ai.difficulty if self.ai else "easy",
+                powerup_count=self.powerup_count
+        )
+            return
         if key == pygame.K_h:
             self.show_hidden = not self.show_hidden
             return
@@ -187,9 +159,7 @@ class powerupMode(classicMode):
         closest = min(targets, key=distance)
         self.confirm_target(closest)
 
-    # ==========================================
     # USING POWER-UPS
-    # ==========================================
 
     def start_powerup(self, slot):
         player = self.current_player
@@ -281,10 +251,7 @@ class powerupMode(classicMode):
         elif self.board.is_full():
             self.winner = 3
 
-    # ==========================================
     # DROPPING PIECES
-    # ==========================================
-
     def make_move(self, column):
         if self.targeting is not None:
             return
@@ -388,10 +355,7 @@ class powerupMode(classicMode):
         self.current_player = 2 if self.current_player == 1 else 1
         self.powerups.start_turn(self.current_player)
 
-    # ==========================================
     # DRAWING
-    # ==========================================
-
     def cell_center(self, row, column):
         """Pixel center of a board cell, using the renderer's layout numbers."""
         x = self.renderer.piece_start_x + column * self.renderer.piece_spacing_x
