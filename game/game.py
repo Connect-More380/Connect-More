@@ -3,6 +3,7 @@ import pygame
 from game.board import Board
 from game.renderer import Renderer
 from game.state_manager import GameStateManager
+from game.net_server import NetServer
 
 FPS = 60
 
@@ -32,10 +33,22 @@ class Game:
             "difficulty": "normal",
         }
 
-        # Start on the title screen, not the AI demo.
+        # Phone-play server. If it cannot start (port in use, missing
+        # file), the kiosk still works exactly as before without phones.
+        self.net = None
+        try:
+            self.net = NetServer()
+            self.net.start()
+            print(f"Phone server listening on port {self.net.port}; "
+                  f"QR codes point to {self.net.public_host}")
+        except Exception as error:
+            print(f"Phone server failed to start: {error}")
+            self.net = None
+
+        # The title and the AI demo are one screen now (attract mode).
         self.gameStateManager = GameStateManager(
             self,
-            initial_state="title",
+            initial_state="attract",
         )
 
     def run(self):
@@ -65,4 +78,6 @@ class Game:
                 self.gameStateManager.draw(self.screen)
                 pygame.display.flip()
 
+        if self.net is not None:
+            self.net.stop()
         pygame.quit()

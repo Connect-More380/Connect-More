@@ -161,6 +161,15 @@ class SetupState(State):
             "difficulty": difficulty,
         }
 
+        # Which seats are driven by a phone. A seat with no phone is played
+        # on the kiosk exactly as before; in single player seat 2 is the AI.
+        net = self.app.net
+        phones = net.connected_seats() if net is not None else []
+        self.app.game_settings["seats"] = {
+            1: "phone" if 1 in phones else "kiosk",
+            2: "ai" if single_player else ("phone" if 2 in phones else "kiosk"),
+        }
+
         self.app.gameStateManager.set_state(
             "powerup" if is_powerup else "classic"
         )
@@ -237,7 +246,55 @@ class SetupState(State):
         ):
             self.dragging = False
 
+    # ------------------------------------------------------------------
+    # PHONE CONTROLLER
+    # ------------------------------------------------------------------
+    def snapshot(self):
+        """What the phone needs to draw this same menu."""
+        return {
+            "phase": "setup",
+            "menu": {
+                "selected": dict(self.selected),
+                "enabled": {row: self.enabled(row) for row in ROWS if row != "start"},
+                "options": {
+                    "players": OPTIONS["players"],
+                    "ruleset": OPTIONS["ruleset"],
+                    "difficulty": OPTIONS["difficulty"],
+                    "slider": [str(value) for value in DENSITIES],
+                },
+            },
+        }
+
+    def process_network(self):
+        net = self.app.net
+        if net is None:
+            return
+
+        for event in net.poll():
+            if event[0] != "cmd":
+                continue
+            _, seat, command = event
+            if seat != 1 or command["type"] != "menu":
+                continue  # only Player 1's phone drives the menu
+
+            self.idle = 0
+
+            if command["action"] == "set":
+                row = command["row"]
+                count = len(DENSITIES) if row == "slider" else len(OPTIONS[row])
+                if self.enabled(row) and command["index"] < count:
+                    self.selected[row] = command["index"]
+                    self.focus = ROWS.index(row)
+
+            elif command["action"] == "start":
+                self.start_game()
+                return
+
+        # Publish after applying commands so phones never lag a frame.
+        net.publish(self.snapshot())
+
     def update(self, dt):
+        self.process_network()
         self.idle += dt
 
         if self.idle >= self.IDLE_TIMEOUT:
@@ -391,4 +448,27 @@ class SetupState(State):
             True,
             True,
             ROWS[self.focus] == "start",
+            )
+
+        self.draw_phone_panel(screen)
+
+    def draw_phone_panel(self, screen):
+        from game.join_panel import draw_join_panel, draw_connected_badge
+
+        net = self.app.net
+        if net is None:
+            return
+
+        phones = net.connected_seats()
+        multiplayer = self.selected["players"] == 1
+
+        if not phones:
+            draw_join_panel(screen, net, "Use your phone\nas the controller")
+        elif multiplayer and 2 not in phones:
+            draw_join_panel(
+                screen, net, "Player 2:\nscan to join",
+            )
+        else:
+            draw_connected_badge(
+                screen, "PHONES CONNECTED" if len(phones) > 1 else "PHONE CONNECTED"
             )

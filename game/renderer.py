@@ -76,35 +76,41 @@ class Renderer:
         self.cursor_column = COLUMNS // 2
         self.font = pygame.font.Font(None, 42)
 
-        # Load original PNG images.
+        # Load original PNG images. The unscaled originals are kept so the
+        # board can be re-scaled (see set_scale) without losing quality.
         self.background = self.load_image(BACKGROUND_FILE)
         self.background = self.scale_image(self.background, BACKGROUND_SCALE)
 
-        self.board_image = self.load_image(BOARD_FILE)
-        self.board_image = self.scale_image(self.board_image, BOARD_SCALE)
+        self._raw_board = self.load_image(BOARD_FILE)
+        self._raw_player1 = self.load_image(PLAYER1_FILE)
+        self._raw_player2 = self.load_image(PLAYER2_FILE)
 
-        self.player1_image = self.load_image(PLAYER1_FILE)
-        self.player1_image = self.scale_image(self.player1_image, PIECE_SCALE)
+        self.set_scale(1.0)
 
-        self.player2_image = self.load_image(PLAYER2_FILE)
-        self.player2_image = self.scale_image(self.player2_image, PIECE_SCALE)
+    def set_scale(self, factor):
+        """Scale the board, tokens, spacing and cursor together, keeping the
+        board centered on screen. 1.0 is the normal size used by real games;
+        the start screen uses a smaller board to make room for the title."""
+        width, height = self.screen.get_size()
+        self.scale_factor = factor
+
+        self.board_image = self.scale_image(self._raw_board, BOARD_SCALE * factor)
+        self.player1_image = self.scale_image(self._raw_player1, PIECE_SCALE * factor)
+        self.player2_image = self.scale_image(self._raw_player2, PIECE_SCALE * factor)
 
         # Center board on screen.
         board_w, board_h = self.board_image.get_size()
         self.board_x = (width - board_w) // 2
         self.board_y = (height - board_h) // 2
 
+        # Token spacing and cursor offset scale with the board.
+        self.piece_spacing_x = PIECE_SPACING_X * factor
+        self.piece_spacing_y = PIECE_SPACING_Y * factor
+        self.cursor_y_offset = CURSOR_Y_OFFSET * factor
+
         # Bottom-left token position relative to board.
-        self.piece_start_x = self.board_x + GRID_OFFSET_X
-        self.piece_start_y = self.board_y + board_h - GRID_OFFSET_Y
-
-        # Token spacing.
-        self.piece_spacing_x = PIECE_SPACING_X
-        self.piece_spacing_y = PIECE_SPACING_Y
-
-        self.piece_start_x = self.board_x + GRID_OFFSET_X
-        self.piece_start_y = self.board_y + board_h - GRID_OFFSET_Y
-        
+        self.piece_start_x = self.board_x + GRID_OFFSET_X * factor
+        self.piece_start_y = self.board_y + board_h - GRID_OFFSET_Y * factor
 
     def load_image(self, filename):
         path = os.path.join(ASSET_DIR, filename)
@@ -176,14 +182,12 @@ class Renderer:
                 # reference point, not the grid dimensions.
                 center_x = (
                     self.piece_start_x
-
-                        + column * PIECE_SPACING_X
+                        + column * self.piece_spacing_x
                 )
 
                 center_y = (
-
-                               self.piece_start_y
-                        - (ROWS - 1 - row) * PIECE_SPACING_Y
+                    self.piece_start_y
+                        - (ROWS - 1 - row) * self.piece_spacing_y
                 )
 
                 rect = image.get_rect(
@@ -202,16 +206,14 @@ class Renderer:
         # Cursor is horizontally aligned with the token columns.
         center_x = (
             self.piece_start_x
-
-                + self.cursor_column * PIECE_SPACING_X
+                + self.cursor_column * self.piece_spacing_x
         )
 
         # Position above the top row.
         center_y = (
-
             self.piece_start_y
-                - ROWS * PIECE_SPACING_Y
-                - CURSOR_Y_OFFSET
+                - ROWS * self.piece_spacing_y
+                - self.cursor_y_offset
         )
 
         if current_player == 1:

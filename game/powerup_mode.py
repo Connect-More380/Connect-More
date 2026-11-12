@@ -1,5 +1,3 @@
-
-
 import sys
 
 import pygame
@@ -40,11 +38,13 @@ class powerupMode(classicMode):
             multiplayer=False,
             difficulty="easy",
             powerup_count=30,
-            show_hidden=False
+            show_hidden=False,
+            net=None,
+            seats=None,
 
     ):
         # Let classicMode set up the board, renderer, AI, etc.
-        super().__init__(width, height, multiplayer, difficulty)
+        super().__init__(width, height, multiplayer, difficulty, net, seats)
         self.powerup_count = powerup_count
         self.powerups = PowerUpManager(powerup_count)
         self.powerups.place_hidden()
@@ -65,6 +65,7 @@ class powerupMode(classicMode):
         while self.running:
             self.clock.tick(FPS)
             self.handle_events()
+            self.process_network()
 
             if (
                     not self.multiplayer
@@ -85,6 +86,8 @@ class powerupMode(classicMode):
                 self.winner
             )
             self.draw_overlay(self.renderer.screen)
+            self.draw_net_overlay()
+            self.publish_state()
 
             pygame.display.flip()
 
@@ -94,18 +97,31 @@ class powerupMode(classicMode):
             return False
         return self.multiplayer or self.current_player == 1
 
+    def restart(self):
+        self.__init__(
+            self.width,
+            self.height,
+            multiplayer=self.multiplayer,
+            difficulty=self.ai.difficulty if self.ai else "easy",
+            powerup_count=self.powerup_count,
+            net=self.net,
+            seats=self.seats,
+        )
+
     def handle_key(self, key):
         if key == pygame.K_r:
-            self.__init__(
-                self.width,
-                self.height,
-                multiplayer=self.multiplayer,
-                difficulty=self.ai.difficulty if self.ai else "easy",
-                powerup_count=self.powerup_count
-        )
+            self.restart()
             return
         if key == pygame.K_h:
             self.show_hidden = not self.show_hidden
+            return
+
+        # A phone owns this turn: the kiosk keyboard can't use its power-ups.
+        if (
+                key != pygame.K_ESCAPE
+                and self.seats.get(self.current_player) == "phone"
+                and not self.phone_input
+        ):
             return
 
         if self.targeting is not None:
@@ -136,6 +152,9 @@ class powerupMode(classicMode):
             self.message = "Power-up cancelled."
 
     def handle_mouse_click(self, mouse_x):
+        if self.seats.get(self.current_player) == "phone":
+            return
+
         if self.targeting is None:
             super().handle_mouse_click(mouse_x)
             return
@@ -355,6 +374,52 @@ class powerupMode(classicMode):
         self.current_player = 2 if self.current_player == 1 else 1
         self.powerups.start_turn(self.current_player)
 
+    # PHONE CONTROLLER (extends Classic's handling)
+    def handle_remote_command(self, seat, command):
+        kind = command["type"]
+
+        if kind in ("power", "cancel"):
+            if self.winner == 0 and seat == self.current_player:
+                if kind == "power":
+                    self.press_from_phone(NUMBER_KEYS[command["slot"]])
+                else:
+                    self.press_from_phone(pygame.K_BACKSPACE)
+            return
+
+        # move / drop / rematch / quit. While targeting, move cycles the
+        # targets and drop confirms, because handle_key routes them there.
+        super().handle_remote_command(seat, command)
+
+    def snapshot(self):
+        data = super().snapshot()
+        data["ruleset"] = "powerup"
+        data["message"] = self.message
+        data["max_inventory"] = MAX_INVENTORY
+
+        inventory = {}
+        for player in (1, 2):
+            usable = []
+            if player == self.current_player and self.winner == 0:
+                usable = self.powerups.usable_slots(self.board, player)
+
+            inventory[str(player)] = [
+                {
+                    "name": powerup.name,
+                    "slug": powerup.name.lower().replace(" ", "_"),
+                    "description": powerup.description,
+                    "usable": slot in usable,
+                }
+                for slot, powerup in enumerate(self.powerups.inventory[player])
+            ]
+
+        data["inventory"] = inventory
+        data["targeting"] = (
+            {"name": self.targeting["powerup"].name}
+            if self.targeting is not None
+            else None
+        )
+        return data
+
     # DRAWING
     def cell_center(self, row, column):
         """Pixel center of a board cell, using the renderer's layout numbers."""
@@ -392,14 +457,14 @@ class powerupMode(classicMode):
 
         x, top = self.cell_center(0, column)
         _, bottom = self.cell_center(ROWS - 1, column)
-        half = R.PIECE_SPACING_X / 2
+        half = self.renderer.piece_spacing_x / 2
 
-        shade = pygame.Surface((int(half * 2), int(bottom - top + R.PIECE_SPACING_Y)), pygame.SRCALPHA)
+        shade = pygame.Surface((int(half * 2), int(bottom - top + self.renderer.piece_spacing_y)), pygame.SRCALPHA)
         shade.fill((220, 40, 45, 90))
-        screen.blit(shade, (x - half, top - R.PIECE_SPACING_Y / 2))
+        screen.blit(shade, (x - half, top - self.renderer.piece_spacing_y / 2))
 
         label = self.small_font.render("BLOCKED", True, WHITE)
-        screen.blit(label, label.get_rect(center=(x, top - R.PIECE_SPACING_Y / 2 - 14)))
+        screen.blit(label, label.get_rect(center=(x, top - self.renderer.piece_spacing_y / 2 - 14)))
 
     def draw_targets(self, screen):
         powerup = self.targeting["powerup"]
@@ -409,23 +474,23 @@ class powerupMode(classicMode):
         if powerup.target_type == TARGET_COLUMN:
             x, top = self.cell_center(0, chosen)
             _, bottom = self.cell_center(ROWS - 1, chosen)
-            half = R.PIECE_SPACING_X / 2
-            rect = pygame.Rect(x - half, top - R.PIECE_SPACING_Y / 2,
-                               half * 2, bottom - top + R.PIECE_SPACING_Y)
+            half = self.renderer.piece_spacing_x / 2
+            rect = pygame.Rect(x - half, top - self.renderer.piece_spacing_y / 2,
+                               half * 2, bottom - top + self.renderer.piece_spacing_y)
             pygame.draw.rect(screen, YELLOW, rect, 5, border_radius=10)
             return
 
         if powerup.target_type == TARGET_ROW:
             left, y = self.cell_center(chosen, 0)
             right, _ = self.cell_center(chosen, COLUMNS - 1)
-            half_w = R.PIECE_SPACING_X / 2
-            half_h = R.PIECE_SPACING_Y / 2
+            half_w = self.renderer.piece_spacing_x / 2
+            half_h = self.renderer.piece_spacing_y / 2
             rect = pygame.Rect(left - half_w, y - half_h,
                                right - left + half_w * 2, half_h * 2)
             pygame.draw.rect(screen, YELLOW, rect, 5, border_radius=10)
             return
 
-        radius = int(R.PIECE_SPACING_X * 0.42)
+        radius = int(self.renderer.piece_spacing_x * 0.42)
 
         for target in targets:
             pygame.draw.circle(screen, GRAY, self.cell_center(*target), radius, 2)
@@ -437,7 +502,7 @@ class powerupMode(classicMode):
         # Bomb: outline the 3x3 blast area.
         if powerup.target_type == TARGET_ANY_PIECE:
             x, y = self.cell_center(*chosen)
-            rect = pygame.Rect(0, 0, R.PIECE_SPACING_X * 3, R.PIECE_SPACING_Y * 3)
+            rect = pygame.Rect(0, 0, self.renderer.piece_spacing_x * 3, self.renderer.piece_spacing_y * 3)
             rect.center = (x, y)
             pygame.draw.rect(screen, RED, rect, 4, border_radius=10)
 
