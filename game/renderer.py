@@ -72,7 +72,7 @@ CURSOR_SCALE = 0.85
 class Renderer:
     def __init__(self, width, height):
         self.drop_anim = None
-        self.place_anim = None
+        self.animation_in_progress = False
         self.screen = pygame.display.set_mode((width, height))
         pygame.display.set_caption("Connect More")
 
@@ -187,15 +187,22 @@ class Renderer:
         self.draw_status(winner)
 
     def draw_pieces(self, board):
+        drawingBoard =[row[:] for row in board.grid]
         if board.animationDue and board.last_move:
             row, column = board.last_move
             self.trigger_drop_anim(board.grid[row][column], column, row)
+            drawingBoard[row][column] = 0
+        else: 
+            if board.animationDue == False:
+                drawingBoard = [row[:] for row in board.grid]
+           
+
         board.animationDue = False
 
         for row in range(ROWS):
             for column in range(COLUMNS):
-                player = board.grid[row][column]
-                if player == 0:
+                player = drawingBoard[row][column]
+                if player == 0 or self.animation_in_progress is True and (row, column) == board.last_move:
                     continue
 
                 image = self.player1_image if player == 1 else self.player2_image
@@ -205,7 +212,7 @@ class Renderer:
                 self.screen.blit(image, rect)
 
     def draw_cursor(self, current_player, winner):
-        if winner != 0:
+        if winner != 0 or self.animation_in_progress is True:
             return
 
         # Cursor is horizontally aligned with the token columns.
@@ -265,29 +272,46 @@ class Renderer:
     def draw_drop_anim(self, board):
         if self.drop_anim is None:
             return
-
+        self.animation_in_progress = True
         elapsed = pygame.time.get_ticks() - self.drop_anim["start_time"]
         ms_per_frame = 60  # Adjust speed (60ms per frame = 240ms total)
         step = elapsed // ms_per_frame
 
         # Frames 1, 2, 3, 4 
-        if step >= 12:
+        if step >= 11:
             self.drop_anim = None
+            self.animation_in_progress = False
             return
 
-        frame_idx = 1 + step
+        frame_idx = 0 + step
         frames = self.player1_frames if self.drop_anim["player"] == 1 else self.player2_frames
-        image = self.scale_image(frames[frame_idx], CURSOR_SCALE)
+        image = self.scale_image(frames[frame_idx], 1)
 
-        center_x = self.piece_start_x + self.drop_anim["column"] * self.piece_spacing_x
-        center_y = self.piece_start_y - ROWS * self.piece_spacing_y - self.cursor_y_offset
+        top_y = self.piece_start_y - ROWS * self.piece_spacing_y - self.cursor_y_offset
+
+        center_x = self.piece_start_x + board.last_move[1] * self.piece_spacing_x
+        center_y = self.piece_start_y - (ROWS - 1 - board.last_move[0]) * self.piece_spacing_y
+
+        top = image.get_rect(center=(round(center_x), round(top_y)))
+        destination = image.get_rect(center=(round(center_x), round(center_y)))
+
+
+        if step < 3:
+            move = image.get_rect(center=(round(center_x), round(top_y + 5**step)))
+            self.screen.blit(image, move)
+        else:
+        
+            rect = image.get_rect(center=(round(center_x), round(center_y)))  # Move down over time
+
+            move = image.get_rect(center=(round(center_x), round(center_y)))
+
+            # move = image.get_rect(center=(round(center_x), round(center_y)+(elapsed*(board.last_move[0]))))  # Move down over time
+            # if move.y >= rect.y:
+            #     self.screen.blit(image, move)
+            # else:
+            self.screen.blit(image, rect)
 
         
-        rect = image.get_rect(center=(round(center_x), round(center_y)+(elapsed*(board.last_move[0]))))  # Move down over time
-        if rect <= image.get_rect(center=(round(center_x), round(center_y))):
-            rect = image.get_rect(center=(round(center_x), round(center_y)))
-
-        self.screen.blit(image, rect)
 
     def draw_place_anim(self):
             if self.place_anim is None:

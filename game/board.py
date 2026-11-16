@@ -20,8 +20,8 @@ class Board:
         # Start at the bottom and find the first empty space.
         for row in range(ROWS - 1, -1, -1):
             if self.grid[row][column] == 0:
-                self.grid[row][column] = player
                 self.animationDue = True
+                self.grid[row][column] = player
                 self.last_move = (row, column)
                 return row
 
