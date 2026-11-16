@@ -66,7 +66,7 @@ PIECE_SPACING_Y = PIECE_SPACING_X
 PIECE_SCALE = BOARD_SCALE
 
 CURSOR_Y_OFFSET = 45
-CURSOR_SCALE = 0.85
+CURSOR_SCALE = 1
 
 
 class Renderer:
@@ -84,10 +84,10 @@ class Renderer:
         self.background = self.load_image(BACKGROUND_FILE)
         self.background = self.scale_image(self.background, BACKGROUND_SCALE)
 
-        self._raw_board = self.load_image(BOARD_FILE)
+        
         self.sheet = self.load_image(SPRITESHEET_FILE)
-
-        self.drop_anim = None
+        self._raw_board = self.load_image(BOARD_FILE)
+        # self.drop_anim = None
         
         self._raw_player1 = self.load_image(PLAYER1_FILE)
         self._raw_player2 = self.load_image(PLAYER2_FILE)
@@ -174,12 +174,13 @@ class Renderer:
         self.draw_pieces(board)
         
         # Board image.
-        self.screen.blit(self.board_image, (self.board_x, self.board_y))
+       
 
         
 
         # Current player's cursor.
         self.draw_drop_anim(board)
+        self.screen.blit(self.board_image, (self.board_x, self.board_y))
         self.draw_cursor(current_player, winner)
         
 
@@ -187,7 +188,7 @@ class Renderer:
         self.draw_status(winner)
 
     def draw_pieces(self, board):
-        drawingBoard =[row[:] for row in board.grid]
+        drawingBoard = [row[:] for row in board.grid]
         if board.animationDue and board.last_move:
             row, column = board.last_move
             self.trigger_drop_anim(board.grid[row][column], column, row)
@@ -278,14 +279,16 @@ class Renderer:
         step = elapsed // ms_per_frame
 
         # Frames 1, 2, 3, 4 
+        if step >= 10:
+            self.animation_in_progress = False
+
         if step >= 11:
             self.drop_anim = None
-            self.animation_in_progress = False
             return
 
         frame_idx = 0 + step
         frames = self.player1_frames if self.drop_anim["player"] == 1 else self.player2_frames
-        image = self.scale_image(frames[frame_idx], 1)
+        image = self.scale_image(frames[frame_idx], 1.25)
 
         top_y = self.piece_start_y - ROWS * self.piece_spacing_y - self.cursor_y_offset
 
@@ -296,7 +299,7 @@ class Renderer:
         destination = image.get_rect(center=(round(center_x), round(center_y)))
 
 
-        if step < 3:
+        if step < 4:
             move = image.get_rect(center=(round(center_x), round(top_y + 5**step)))
             self.screen.blit(image, move)
         else:
@@ -310,36 +313,6 @@ class Renderer:
             #     self.screen.blit(image, move)
             # else:
             self.screen.blit(image, rect)
-
-        
-
-    def draw_place_anim(self):
-            if self.place_anim is None:
-                return
-    
-            elapsed = pygame.time.get_ticks() - self.place_anim["start_time"]
-            ms_per_frame = 60  # Adjust speed (60ms per frame = 240ms total)
-            step = (elapsed // ms_per_frame)+3
-    
-            # Frames 1, 2, 3, 4 
-            if step >= 12:
-                self.place_anim = None
-                return
-    
-            frame_idx = 1 + step
-            frames = self.player1_frames if self.place_anim["player"] == 1 else self.player2_frames
-            image = self.scale_image(frames[frame_idx], CURSOR_SCALE)
-    
-            # center_x = self.place_anim["x"]
-            # center_y = self.place_anim["y"]
-    
-    
-            # rect = image.get_rect(center=(round(center_x), round(center_y)))
-            rect = image.get_rect(center=(round(self.place_anim["x"]), round(self.place_anim["y"])))
-            self.screen.blit(image, rect)
-
-
-    
             
                     
 
