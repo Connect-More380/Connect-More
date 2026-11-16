@@ -1,7 +1,7 @@
 ROWS = 6
 COLUMNS = 7
 CONNECT_LENGTH = 4
-
+from game.sounds import get_sound
 
 class Board:
     def __init__(self):
@@ -18,6 +18,7 @@ class Board:
         for row in range(ROWS - 1, -1, -1):
             if self.grid[row][column] == 0:
                 self.grid[row][column] = player
+
                 return row
 
         # The column is full.
@@ -49,6 +50,7 @@ class Board:
                     c += col_step * direction
 
             if count >= CONNECT_LENGTH:
+
                 return True
 
         return False
@@ -116,6 +118,7 @@ class Board:
                         self.grid[row][column] == player
                         and self.check_win(row, column, player)
                 ):
+                    get_sound("game_win.mp3", False).play()
                     return True
 
         return False

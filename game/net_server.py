@@ -99,6 +99,17 @@ def validate_command(payload):
         return None
     kind = payload.get("type")
 
+    if kind == "name":
+        raw_name = payload.get("name")
+        if not isinstance(raw_name, str):
+            return None
+        name = " ".join(raw_name.strip().split())[:24]
+        if not name or any(char in name for char in ",\r\n"):
+            return None
+        if not all(char.isalnum() or char in " -_.'’" for char in name):
+            return None
+        return {"type": "name", "name": name}
+
     if kind in ("wake", "drop", "cancel", "rematch", "quit"):
         return {"type": kind}
 
@@ -143,6 +154,7 @@ class NetServer:
         self._version = 0
         self._snapshot = {"phase": "idle"}
         self._owner = {1: None, 2: None}     # seat -> client id
+        self._names = {1: "", 2: ""}          # seat -> entered player name
         self._streams = {}                   # client id -> open SSE streams
         self._gone_at = {1: 0.0, 2: 0.0}     # seat -> when its phone last vanished
         self._last_cmd = {1: 0.0, 2: 0.0}
@@ -218,6 +230,11 @@ class NetServer:
         with self._cond:
             return [s for s in SEATS if self._seat_online(s)]
 
+    def get_player_name(self, seat):
+        """Return the name currently assigned to a player seat."""
+        with self._cond:
+            return self._names.get(seat, "")
+
     # ------------------------------------------------------------------
     # internals (callers hold self._cond unless noted)
     # ------------------------------------------------------------------
@@ -248,6 +265,7 @@ class NetServer:
             )
             if free:
                 self._owner[seat] = cid
+                self._names[seat] = ""
                 return seat
         return 0  # spectator
 
@@ -259,6 +277,8 @@ class NetServer:
             data = dict(self._snapshot)
             data["you"] = self._seat_of(cid)
             data["connected"] = {str(s): self._seat_online(s) for s in SEATS}
+            data["player_names"] = {str(s): self._names[s] for s in SEATS}
+            data["name_required"] = bool(data["you"] and not self._names[data["you"]])
             return self._version, data
 
     def wait_for_change(self, last_version, timeout):
@@ -301,6 +321,12 @@ class NetServer:
             if now - self._last_cmd[seat] < MIN_CMD_INTERVAL:
                 return False
             self._last_cmd[seat] = now
+
+        if command["type"] == "name":
+            with self._cond:
+                self._names[seat] = command["name"]
+                self._bump()
+            return True
 
         self._events.put(("cmd", seat, command))
         return True

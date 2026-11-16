@@ -1,5 +1,6 @@
+import os
 import pygame
-
+from game.sounds import get_sound
 from game.board import Board
 from game.renderer import Renderer
 from game.AI import AIPlayer
@@ -46,12 +47,15 @@ class classicMode:
         self.net_font = pygame.font.Font(None, 28)
         self.phone_input = False   # True only while applying a phone command
         self.exit_to = "attract"   # where ModeState goes when this mode ends
+        self.win_recorded = False
+        self.ruleset = "classic"
 
     def run(self):
         while self.running:
             self.clock.tick(FPS)
             self.handle_events()
             self.process_network()
+            self.record_winner()
 
             # Wait before the AI makes its move.
             if (
@@ -154,6 +158,7 @@ class classicMode:
             column,
             self.current_player
         )
+        get_sound("piece_place.mp3", True).play()
 
         if row is None:
             return
@@ -199,6 +204,50 @@ class classicMode:
     # A phone sends the same intents as the keyboard (left, right, drop,
     # power-up 1-5, cancel). They are turned into key presses and go through
     # handle_key, so Classic and Power-Up rules live in exactly one place.
+
+    def record_winner(self):
+        """Add one win to the leaderboard for this mode."""
+        if self.winner not in (1, 2) or self.win_recorded:
+            return
+
+        name = ""
+        if self.net is not None and self.seats.get(self.winner) == "phone":
+            name = self.net.get_player_name(self.winner)
+        if not name:
+            name = f"Player {self.winner}"
+
+        project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        filename = "powerup.txt" if self.ruleset == "powerup" else "classic.txt"
+        path = os.path.join(project_root, filename)
+
+        scores = []
+        found = False
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as file:
+                for line in file:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        old_name, count = line.rsplit(",", 1)
+                        count = int(count)
+                    except (ValueError, TypeError):
+                        continue
+
+                    if old_name.casefold() == name.casefold():
+                        count += 1
+                        name = old_name
+                        found = True
+                    scores.append([old_name, count])
+
+        if not found:
+            scores.append([name, 1])
+
+        with open(path, "w", encoding="utf-8") as file:
+            for player_name, count in scores:
+                file.write(f"{player_name},{count}\\n")
+
+        self.win_recorded = True
 
     def restart(self):
         """Start a fresh game with the same settings, seats and phones."""

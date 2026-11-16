@@ -12,8 +12,8 @@ from game.powerups import check_result
 FPS = 60
 BOARD_SCALE = 0.8   # the demo board is 20% smaller than a real game's
 TITLE_MAX_SIZE = 72
-MOVE_DELAY = 0.2
-RESTART_DELAY = 2.0
+MOVE_DELAY = .6
+RESTART_DELAY = 1.0
 
 
 class AttractMode:

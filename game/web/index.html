@@ -40,6 +40,9 @@
   .cta.green { background: var(--green); }
   .ghost { height: 52px; font-size: 1.05rem; font-weight: 700; background: var(--panel2); width: 100%; }
 
+  #player-name { width: 100%; height: 58px; border: 2px solid var(--panel2); border-radius: 12px;
+    background: var(--panel); color: var(--text); padding: 0 14px; font: inherit; font-size: 1rem; }
+  #player-name:focus { outline: 2px solid var(--yellow); }
   /* menu */
   .row { background: var(--panel); border-radius: 14px; padding: 10px; }
   .row.off { opacity: .4; }
@@ -91,6 +94,17 @@
   <section class="screen on" id="s-connecting">
     <header><h1><span>C</span><span class="r">o</span>nnectM<span class="y">o</span>re</h1></header>
     <div class="big">Connecting&hellip;</div>
+  </section>
+
+  <!-- each phone enters its own player name -->
+  <section class="screen" id="s-name">
+    <header><h1>C<span class="r">o</span>nnectM<span class="y">o</span>re</h1><span class="chip" id="chip-name"></span></header>
+    <div class="big">What is your name?</div>
+    <div class="note">Your name will appear on the leaderboard when you win.</div>
+    <form id="name-form">
+      <input id="player-name" type="text" maxlength="24" autocomplete="name" placeholder="Enter your name" required>
+      <button class="cta green" id="name-submit" type="submit">CONTINUE</button>
+    </form>
   </section>
 
   <!-- title / attract: nothing to control yet -->
@@ -161,11 +175,11 @@
   catch (e) { CID = makeId(); }
   var q = "?c=" + encodeURIComponent(CID);
 
-  var state = null, es = null;
+  var state = null, es = null, nameSubmitted = false;
 
   function post(cmd) {
     return fetch("/api/cmd" + q, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(cmd) }).catch(function () {});
+      body: JSON.stringify(cmd) }).catch(function () { return null; });
   }
   function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
@@ -182,6 +196,25 @@
       cardsEl.appendChild(b); slotEls.push(b);
     })(i);
   }
+
+  $("name-form").onsubmit = function (event) {
+    event.preventDefault();
+    var name = $("player-name").value.trim();
+    if (!name) return;
+    $("name-submit").disabled = true;
+    post({ type: "name", name: name }).then(function (response) {
+      if (response && response.ok) {
+        nameSubmitted = true;
+        render();
+      } else {
+        $("name-submit").disabled = false;
+        $("conn").textContent = "Could not save your name. Try again.";
+      }
+    }).catch(function () {
+      $("name-submit").disabled = false;
+      $("conn").textContent = "Could not save your name. Try again.";
+    });
+  };
 
   $("wake").onclick = function () { post({ type: "wake" }); };
   $("start").onclick = function () { post({ type: "menu", action: "start" }); buzz(30); };
@@ -218,7 +251,7 @@
   function myInventory() { return (state && state.inventory && state.inventory[String(state.you)]) || []; }
 
   function show(id) {
-    ["s-connecting", "s-idle", "s-menu", "s-game", "s-watch"].forEach(function (s) {
+    ["s-connecting", "s-name", "s-idle", "s-menu", "s-game", "s-watch"].forEach(function (s) {
       $(s).className = "screen" + (s === id ? " on" : "");
     });
   }
@@ -313,7 +346,11 @@
     var s = state;
     $("conn").textContent = "";
 
-    if (s.phase === "idle") {
+    if (s.you && !nameSubmitted) {
+      setChip("chip-name");
+      $("name-submit").disabled = false;
+      show("s-name");
+    } else if (s.phase === "idle") {
       setChip("chip-idle");
       $("idle-text").textContent = s.you === 1 ? "Phone connected!" :
         (s.you === 2 ? "Connected! Waiting for Player 1\u2026" : "Both seats are taken. Watch the kiosk.");

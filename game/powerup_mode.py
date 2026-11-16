@@ -2,6 +2,7 @@ import sys
 
 import pygame
 from game import renderer as R
+from game.sounds import get_sound
 from game.classic import classicMode, FPS
 from game.board import ROWS, COLUMNS
 from game.powerups import (
@@ -46,6 +47,7 @@ class powerupMode(classicMode):
         # Let classicMode set up the board, renderer, AI, etc.
         super().__init__(width, height, multiplayer, difficulty, net, seats)
         self.powerup_count = powerup_count
+        self.ruleset = "powerup"
         self.powerups = PowerUpManager(powerup_count)
         self.powerups.place_hidden()
 
@@ -66,6 +68,7 @@ class powerupMode(classicMode):
             self.clock.tick(FPS)
             self.handle_events()
             self.process_network()
+            self.record_winner()
 
             if (
                     not self.multiplayer
@@ -335,6 +338,7 @@ class powerupMode(classicMode):
             return
 
         self.drop_for(player, column)
+        get_sound("piece_place.mp3", True).play()
 
 
     def drop_for(self, player, column):
@@ -354,6 +358,7 @@ class powerupMode(classicMode):
 
         if found is not None:
             self.message = f"Player {player} found {found.name}!"
+            get_sound("power-up.mp3", True).play()
         elif (row, column) in self.powerups.hidden:
             self.message = f"Player {player}'s inventory is full!"
 
