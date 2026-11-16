@@ -3,6 +3,7 @@ import sys
 from game.classic import classicMode
 from game.input import to_action
 from game import renderer as R
+from game.renderer import Renderer
 from game.powerup_mode import powerupMode
 from game.AI import AIPlayer
 
@@ -12,18 +13,21 @@ from game.powerups import check_result
 FPS = 60
 BOARD_SCALE = 0.8   # the demo board is 20% smaller than a real game's
 TITLE_MAX_SIZE = 72
-MOVE_DELAY = 0.2
+MOVE_DELAY = 1.1
 RESTART_DELAY = 2.0
 
 
 class AttractMode:
     def __init__(self, width, height, net=None):
-        self.width = width
+
+        self.width = width           
         self.height = height
         self.net = net
 
         self.clock = pygame.time.Clock()
-
+        self.renderer = Renderer(width, height)
+        self.draw_title(self.renderer.screen, self.renderer)
+       
         self.ai_one = AIPlayer(difficulty="impossible")
         self.ai_two = AIPlayer(difficulty="impossible")
 
@@ -101,10 +105,9 @@ class AttractMode:
         renderer = self.game.renderer
         screen = renderer.screen
 
-        # Same layers as Renderer.draw, minus its plain "Connect More"
-        # label and win text: the styled title below replaces them.
         screen.blit(renderer.background, (R.BACKGROUND_X, R.BACKGROUND_Y))
         renderer.draw_pieces(self.game.board)
+        renderer.draw_drop_anim(self.game.board)
         screen.blit(renderer.board_image, (renderer.board_x, renderer.board_y))
         renderer.draw_cursor(self.game.current_player, self.game.winner)
 
@@ -195,6 +198,9 @@ class AttractMode:
                 return
 
             row = self.game.board.drop_piece(column, player)
+
+            
+            self.game.renderer.trigger_drop_anim(player, column, row)
 
             if row is None:
                 return

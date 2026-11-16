@@ -7,7 +7,7 @@ from game.AI import AIPlayer
 
 
 FPS = 60
-MOVE_DELAY = 0.6
+MOVE_DELAY = 0.7
 
 
 class classicMode:
@@ -148,8 +148,8 @@ class classicMode:
             return
 
         # Only human moves come through this method.
-        if not self.multiplayer and self.current_player == 2:
-            return
+        # if not self.multiplayer and self.current_player == 2:
+        #     return
         
     
 
