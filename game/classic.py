@@ -1,5 +1,6 @@
 import pygame
 
+from game import renderer
 from game.board import Board
 from game.renderer import Renderer
 from game.AI import AIPlayer
@@ -149,15 +150,16 @@ class classicMode:
         # Only human moves come through this method.
         if not self.multiplayer and self.current_player == 2:
             return
+        
+    
 
-        row = self.board.drop_piece(
-            column,
-            self.current_player
-        )
+        row = self.board.drop_piece(column, self.current_player)
 
         if row is None:
             return
-
+        
+        #self.renderer.trigger_drop_anim(self.current_player, column, row)
+        
         if self.board.check_win(
                 row, column, self.current_player
         ):

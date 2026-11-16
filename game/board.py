@@ -1,3 +1,4 @@
+
 ROWS = 6
 COLUMNS = 7
 CONNECT_LENGTH = 4
@@ -9,6 +10,8 @@ class Board:
             [0 for _ in range(COLUMNS)]
             for _ in range(ROWS)
         ]
+        self.last_move = None  # (row, column) of the last piece placed
+        self.animationDue = False
 
     def drop_piece(self, column, player):
         if column < 0 or column >= COLUMNS:
@@ -18,9 +21,15 @@ class Board:
         for row in range(ROWS - 1, -1, -1):
             if self.grid[row][column] == 0:
                 self.grid[row][column] = player
+                self.animationDue = True
+                self.last_move = (row, column)
                 return row
 
         # The column is full.
+        return None
+
+    def animation_due(self):
+        self.animationDue = False
         return None
 
     def check_win(self, row, column, player):

@@ -25,6 +25,7 @@ BACKGROUND_FILE = "background.png"
 BOARD_FILE = "board.png"
 PLAYER1_FILE = "player1.png"
 PLAYER2_FILE = "player2.png"
+SPRITESHEET_FILE = "tokenSprites.png"
 
 
 # ==========================================
@@ -70,6 +71,8 @@ CURSOR_SCALE = 0.85
 
 class Renderer:
     def __init__(self, width, height):
+        self.drop_anim = None
+        self.place_anim = None
         self.screen = pygame.display.set_mode((width, height))
         pygame.display.set_caption("Connect More")
 
@@ -82,8 +85,13 @@ class Renderer:
         self.background = self.scale_image(self.background, BACKGROUND_SCALE)
 
         self._raw_board = self.load_image(BOARD_FILE)
+        self.sheet = self.load_image(SPRITESHEET_FILE)
+
+        self.drop_anim = None
+        
         self._raw_player1 = self.load_image(PLAYER1_FILE)
         self._raw_player2 = self.load_image(PLAYER2_FILE)
+
 
         self.set_scale(1.0)
 
@@ -97,6 +105,11 @@ class Renderer:
         self.board_image = self.scale_image(self._raw_board, BOARD_SCALE * factor)
         self.player1_image = self.scale_image(self._raw_player1, PIECE_SCALE * factor)
         self.player2_image = self.scale_image(self._raw_player2, PIECE_SCALE * factor)
+
+        self.player1_frames = [self.get_frame(i * 384, 0, 384, 384, PIECE_SCALE * factor) for i in range(12)]
+        self.player2_frames = [self.get_frame(i * 384, 384, 384, 384, PIECE_SCALE * factor) for i in range(12)]
+
+
 
         # Center board on screen.
         board_w, board_h = self.board_image.get_size()
@@ -115,6 +128,11 @@ class Renderer:
     def load_image(self, filename):
         path = os.path.join(ASSET_DIR, filename)
         return pygame.image.load(path).convert_alpha()
+
+    def get_frame(self, x, y, width, height, scale):
+        frame = pygame.Surface((width, height), pygame.SRCALPHA).convert_alpha()
+        frame.blit(self.sheet, (0, 0), (x, y, width, height))
+        return self.scale_image(frame, scale)
 
     def scale_image(self, image, scale):
         """Scale an image uniformly without stretching it."""
@@ -152,6 +170,7 @@ class Renderer:
             (BACKGROUND_X, BACKGROUND_Y)
         )
         # Game pieces.
+    
         self.draw_pieces(board)
         
         # Board image.
@@ -160,43 +179,29 @@ class Renderer:
         
 
         # Current player's cursor.
+        self.draw_drop_anim(board)
         self.draw_cursor(current_player, winner)
+        
 
         # Game title and winner.
         self.draw_status(winner)
 
     def draw_pieces(self, board):
+        if board.animationDue and board.last_move:
+            row, column = board.last_move
+            self.trigger_drop_anim(board.grid[row][column], column, row)
+        board.animationDue = False
+
         for row in range(ROWS):
             for column in range(COLUMNS):
                 player = board.grid[row][column]
-
                 if player == 0:
                     continue
 
-                if player == 1:
-                    image = self.player1_image
-                else:
-                    image = self.player2_image
-
-                # Positions are based on the fixed bottom-left
-                # reference point, not the grid dimensions.
-                center_x = (
-                    self.piece_start_x
-                        + column * self.piece_spacing_x
-                )
-
-                center_y = (
-                    self.piece_start_y
-                        - (ROWS - 1 - row) * self.piece_spacing_y
-                )
-
-                rect = image.get_rect(
-                    center=(
-                        round(center_x),
-                        round(center_y)
-                    )
-                )
-
+                image = self.player1_image if player == 1 else self.player2_image
+                center_x = self.piece_start_x + column * self.piece_spacing_x
+                center_y = self.piece_start_y - (ROWS - 1 - row) * self.piece_spacing_y
+                rect = image.get_rect(center=(round(center_x), round(center_y)))
                 self.screen.blit(image, rect)
 
     def draw_cursor(self, current_player, winner):
@@ -233,6 +238,86 @@ class Renderer:
         )
 
         self.screen.blit(cursor_image, rect)
+
+
+
+
+    def trigger_drop_anim(self, player, column, row):
+        self.drop_anim = {
+        "player": player,
+        "column": column,
+        "row": row,
+        "start_time": pygame.time.get_ticks(),
+    }
+
+
+
+    def trigger_place_anim(self, player, x, y):
+            self.place_anim = {
+                "player": player,
+                "x": x,
+                "y": y,
+                "start_time": pygame.time.get_ticks(),
+            }
+            
+
+    # 3. Add a method to draw frames 1-4 above the board:
+    def draw_drop_anim(self, board):
+        if self.drop_anim is None:
+            return
+
+        elapsed = pygame.time.get_ticks() - self.drop_anim["start_time"]
+        ms_per_frame = 60  # Adjust speed (60ms per frame = 240ms total)
+        step = elapsed // ms_per_frame
+
+        # Frames 1, 2, 3, 4 
+        if step >= 12:
+            self.drop_anim = None
+            return
+
+        frame_idx = 1 + step
+        frames = self.player1_frames if self.drop_anim["player"] == 1 else self.player2_frames
+        image = self.scale_image(frames[frame_idx], CURSOR_SCALE)
+
+        center_x = self.piece_start_x + self.drop_anim["column"] * self.piece_spacing_x
+        center_y = self.piece_start_y - ROWS * self.piece_spacing_y - self.cursor_y_offset
+
+        
+        rect = image.get_rect(center=(round(center_x), round(center_y)+(elapsed*(board.last_move[0]))))  # Move down over time
+        if rect <= image.get_rect(center=(round(center_x), round(center_y))):
+            rect = image.get_rect(center=(round(center_x), round(center_y)))
+
+        self.screen.blit(image, rect)
+
+    def draw_place_anim(self):
+            if self.place_anim is None:
+                return
+    
+            elapsed = pygame.time.get_ticks() - self.place_anim["start_time"]
+            ms_per_frame = 60  # Adjust speed (60ms per frame = 240ms total)
+            step = (elapsed // ms_per_frame)+3
+    
+            # Frames 1, 2, 3, 4 
+            if step >= 12:
+                self.place_anim = None
+                return
+    
+            frame_idx = 1 + step
+            frames = self.player1_frames if self.place_anim["player"] == 1 else self.player2_frames
+            image = self.scale_image(frames[frame_idx], CURSOR_SCALE)
+    
+            # center_x = self.place_anim["x"]
+            # center_y = self.place_anim["y"]
+    
+    
+            # rect = image.get_rect(center=(round(center_x), round(center_y)))
+            rect = image.get_rect(center=(round(self.place_anim["x"]), round(self.place_anim["y"])))
+            self.screen.blit(image, rect)
+
+
+    
+            
+                    
 
     def draw_status(self, winner):
         if winner == 1:
