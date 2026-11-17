@@ -18,8 +18,7 @@ def main():
     WIDTH = monitors[0][0]
     HEIGHT = monitors[0][1]
 
-    WIDTH = int(WIDTH * 0.8)
-    HEIGHT = int(HEIGHT * 0.8)
+
 
     print(f"Primary monitor width: {WIDTH}, height: {HEIGHT}")
 
