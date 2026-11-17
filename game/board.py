@@ -1,7 +1,8 @@
+
 ROWS = 6
 COLUMNS = 7
 CONNECT_LENGTH = 4
-from game.sounds import get_sound
+  # The four pieces that make a win (for highlighting)
 
 class Board:
     def __init__(self):
@@ -9,6 +10,9 @@ class Board:
             [0 for _ in range(COLUMNS)]
             for _ in range(ROWS)
         ]
+        self.last_move = None  # (row, column) of the last piece placed
+        self.animationDue = False
+        self.winning_cells = []
 
     def drop_piece(self, column, player):
         if column < 0 or column >= COLUMNS:
@@ -17,11 +21,16 @@ class Board:
         # Start at the bottom and find the first empty space.
         for row in range(ROWS - 1, -1, -1):
             if self.grid[row][column] == 0:
+                self.animationDue = True
                 self.grid[row][column] = player
-
+                self.last_move = (row, column)
                 return row
 
         # The column is full.
+        return None
+
+    def animation_due(self):
+        self.animationDue = False
         return None
 
     def check_win(self, row, column, player):
@@ -33,7 +42,7 @@ class Board:
         ]
 
         for row_step, col_step in directions:
-            count = 1
+            cells = [(row, column)]
 
             # Count matching pieces in both directions.
             for direction in (1, -1):
@@ -45,14 +54,14 @@ class Board:
                         and 0 <= c < COLUMNS
                         and self.grid[r][c] == player
                 ):
-                    count += 1
+                    cells.append((r, c))
                     r += row_step * direction
                     c += col_step * direction
 
-            if count >= CONNECT_LENGTH:
-
+            if len(cells) >= CONNECT_LENGTH:
+                self.winning_cells = cells  # Store the winning cells for highlighting
                 return True
-
+        self.winning_cells = []  # Clear winning cells if no win
         return False
 
     def is_full(self):
@@ -118,7 +127,6 @@ class Board:
                         self.grid[row][column] == player
                         and self.check_win(row, column, player)
                 ):
-                    get_sound("game_win.mp3", False).play()
                     return True
 
         return False
