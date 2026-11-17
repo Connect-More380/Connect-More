@@ -53,4 +53,3 @@ def generate_qr_surface(size=220):
     )
 
     return surface, url
----------

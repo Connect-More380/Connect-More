@@ -68,7 +68,6 @@ class powerupMode(classicMode):
             self.clock.tick(FPS)
             self.handle_events()
             self.process_network()
-            self.record_winner()
 
             if (
                     not self.multiplayer
