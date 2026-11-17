@@ -7,7 +7,7 @@ from game import renderer as R
 from game.renderer import Renderer
 from game.powerup_mode import powerupMode
 from game.AI import AIPlayer
-
+from game.sounds import get_sound
 from game.powerups import check_result
 
 
@@ -82,12 +82,15 @@ class AttractMode:
 
                 if self.move_timer >= MOVE_DELAY:
                     self.make_ai_move()
+                    get_sound("piece_place.mp3", True).play()
                     self.move_timer = 0
 
             else:
+
                 self.restart_timer += delta_time
 
                 if self.restart_timer >= RESTART_DELAY:
+                    get_sound("game_win.mp3", True).play()
                     self.reset_game()
 
             self.draw_scene()
