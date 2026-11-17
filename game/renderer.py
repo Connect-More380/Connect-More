@@ -170,9 +170,9 @@ class Renderer:
             (BACKGROUND_X, BACKGROUND_Y)
         )
         # Game pieces.
-        self.draw_drop_anim(board)
-        self.draw_pieces(board)
         
+        self.draw_pieces(board)
+        self.draw_drop_anim(board)
         # Board image.
        
 
@@ -286,7 +286,7 @@ class Renderer:
 
         frame_idx = 0 + step
         frames = self.player1_frames if self.drop_anim["player"] == 1 else self.player2_frames
-        image = self.scale_image(frames[frame_idx], 1.25)
+        image = self.scale_image(frames[frame_idx], 1.3)
 
         top_y = self.piece_start_y - ROWS * self.piece_spacing_y - self.cursor_y_offset
 
@@ -334,7 +334,9 @@ class Renderer:
 
         self.screen.blit(text, rect)
 
-        def reset(self):
-            self.drop_anim = None
-            self.animation_in_progress = False
-            self.cursor_column = COLUMNS // 2
+    def reset(self):
+        self.drop_anim = None
+        self.animation_in_progress = False
+        self.cursor_column = COLUMNS // 2
+
+    
