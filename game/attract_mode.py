@@ -51,7 +51,7 @@ class AttractMode:
 
         self.game.current_player = 1
         self.game.winner = 0
-        self.game.renderer.set_scale(BOARD_SCALE)
+        self.game.renderer = self.renderer
 
         self.ruleset = "classic"
 
@@ -65,7 +65,7 @@ class AttractMode:
 
         self.game.current_player = 1
         self.game.winner = 0
-        self.game.renderer.set_scale(BOARD_SCALE)
+        self.game.renderer = self.renderer
 
         self.ruleset = "powerup"
 

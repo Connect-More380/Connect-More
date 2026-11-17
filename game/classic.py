@@ -19,12 +19,17 @@ class classicMode:
             difficulty="easy",
             net=None,
             seats=None,
+            renderer=None
     ):
         self.width = width
         self.height = height
 
         self.board = Board()
-        self.renderer = Renderer(width, height)
+
+        self.renderer = Renderer(width, height) if renderer is None else renderer
+        if renderer is not None:
+            self.renderer.reset()
+
         self.clock = pygame.time.Clock()
 
         self.multiplayer = multiplayer
@@ -148,8 +153,8 @@ class classicMode:
             return
 
         # Only human moves come through this method.
-        # if not self.multiplayer and self.current_player == 2:
-        #     return
+        if not self.multiplayer and self.current_player == 2:
+            return
         
     
 

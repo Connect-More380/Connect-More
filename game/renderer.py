@@ -170,7 +170,7 @@ class Renderer:
             (BACKGROUND_X, BACKGROUND_Y)
         )
         # Game pieces.
-    
+        self.draw_drop_anim(board)
         self.draw_pieces(board)
         
         # Board image.
@@ -179,7 +179,7 @@ class Renderer:
         
 
         # Current player's cursor.
-        self.draw_drop_anim(board)
+        
         self.screen.blit(self.board_image, (self.board_x, self.board_y))
         self.draw_cursor(current_player, winner)
         
@@ -234,18 +234,16 @@ class Renderer:
         else:
             image = self.player2_image
 
-        cursor_image = self.scale_image(
-            image, CURSOR_SCALE
-        )
+        
 
-        rect = cursor_image.get_rect(
+        rect = image.get_rect(
             center=(
                 round(center_x),
                 round(center_y)
             )
         )
 
-        self.screen.blit(cursor_image, rect)
+        self.screen.blit(image, rect)
 
 
 
@@ -279,10 +277,10 @@ class Renderer:
         step = elapsed // ms_per_frame
 
         # Frames 1, 2, 3, 4 
-        if step >= 10:
+        if step >= 11:
             self.animation_in_progress = False
 
-        if step >= 11:
+        if step >= 12:
             self.drop_anim = None
             return
 
@@ -335,3 +333,8 @@ class Renderer:
         )
 
         self.screen.blit(text, rect)
+
+        def reset(self):
+            self.drop_anim = None
+            self.animation_in_progress = False
+            self.cursor_column = COLUMNS // 2
