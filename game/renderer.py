@@ -26,6 +26,7 @@ BOARD_FILE = "board.png"
 PLAYER1_FILE = "player1.png"
 PLAYER2_FILE = "player2.png"
 SPRITESHEET_FILE = "tokenSprites.png"
+WINSPRITESHEET_FILE = "tokenAniWin.png"
 
 
 # ==========================================
@@ -68,6 +69,8 @@ PIECE_SCALE = BOARD_SCALE
 CURSOR_Y_OFFSET = 45
 CURSOR_SCALE = 1
 
+MS_PER_FRAME = 60  # Adjust speed (60ms per frame = 240ms total)
+
 
 class Renderer:
     def __init__(self, width, height):
@@ -92,6 +95,8 @@ class Renderer:
         self._raw_player1 = self.load_image(PLAYER1_FILE)
         self._raw_player2 = self.load_image(PLAYER2_FILE)
 
+        self.winSheet = self.load_image(WINSPRITESHEET_FILE)
+
 
         self.set_scale(1.0)
 
@@ -106,10 +111,11 @@ class Renderer:
         self.player1_image = self.scale_image(self._raw_player1, PIECE_SCALE * factor)
         self.player2_image = self.scale_image(self._raw_player2, PIECE_SCALE * factor)
 
-        self.player1_frames = [self.get_frame(i * 384, 0, 384, 384, PIECE_SCALE * factor) for i in range(12)]
-        self.player2_frames = [self.get_frame(i * 384, 384, 384, 384, PIECE_SCALE * factor) for i in range(12)]
+        self.player1_frames = [self.get_frame(i * 384, 0, 384, 384, PIECE_SCALE * factor, self.sheet) for i in range(12)]
+        self.player2_frames = [self.get_frame(i * 384, 384, 384, 384, PIECE_SCALE * factor, self.sheet) for i in range(12)]
 
-
+        self.player1Win_frames = [self.get_frame(i * 384, 0, 384, 384, PIECE_SCALE * factor, self.winSheet) for i in range(6)]
+        self.player2Win_frames = [self.get_frame(i * 384, 384, 384, 384, PIECE_SCALE * factor, self.winSheet) for i in range(6)]
 
         # Center board on screen.
         board_w, board_h = self.board_image.get_size()
@@ -129,9 +135,9 @@ class Renderer:
         path = os.path.join(ASSET_DIR, filename)
         return pygame.image.load(path).convert_alpha()
 
-    def get_frame(self, x, y, width, height, scale):
+    def get_frame(self, x, y, width, height, scale, sheet):
         frame = pygame.Surface((width, height), pygame.SRCALPHA).convert_alpha()
-        frame.blit(self.sheet, (0, 0), (x, y, width, height))
+        frame.blit(sheet, (0, 0), (x, y, width, height))
         return self.scale_image(frame, scale)
 
     def scale_image(self, image, scale):
@@ -173,16 +179,13 @@ class Renderer:
         
         self.draw_pieces(board)
         self.draw_drop_anim(board)
-        # Board image.
-       
-
-        
+        # Board image.    
 
         # Current player's cursor.
         
         self.screen.blit(self.board_image, (self.board_x, self.board_y))
         self.draw_cursor(current_player, winner)
-        
+        self.draw_win_anim(board, winner)
 
         # Game title and winner.
         self.draw_status(winner)
@@ -273,8 +276,8 @@ class Renderer:
             return
         self.animation_in_progress = True
         elapsed = pygame.time.get_ticks() - self.drop_anim["start_time"]
-        ms_per_frame = 60  # Adjust speed (60ms per frame = 240ms total)
-        step = elapsed // ms_per_frame
+          # Adjust speed (60ms per frame = 240ms total)
+        step = elapsed // MS_PER_FRAME  # Each frame lasts 60ms
 
         # Frames 1, 2, 3, 4 
         if step >= 11:
@@ -338,5 +341,38 @@ class Renderer:
         self.drop_anim = None
         self.animation_in_progress = False
         self.cursor_column = COLUMNS // 2
+
+    def draw_win_anim(self, board, winner):
+        if winner == 0 or not board.winning_cells or self.animation_in_progress:
+            self.win_anim_start = None
+            return
+
+        if self.win_anim_start is None:
+            self.win_anim_start = pygame.time.get_ticks()
+
+
+        frames = self.player1Win_frames if winner == 1 else self.player2Win_frames
+
+        elapsed = pygame.time.get_ticks() - self.win_anim_start
+        step = elapsed // (MS_PER_FRAME+20)
+        frame_idx = step % len(frames)
+        image = self.scale_image(frames[frame_idx], 1.3)
+
+        # move = image.get_rect(center=(round(center_x), round(center_y)+(elapsed*(board.last_move[0]))))  # Move down over time
+        # if move.y >= rect.y:
+        #     self.screen.blit(image, move)
+        # else:
+
+        for row, column in board.winning_cells:
+            center_x = self.piece_start_x + column * self.piece_spacing_x
+            center_y = self.piece_start_y - (ROWS - 1 - row) * self.piece_spacing_y
+            rect = image.get_rect(center=(round(center_x), round(center_y)))
+            self.screen.blit(image, rect)
+
+        
+
+
+
+        
 
     

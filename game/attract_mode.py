@@ -1,5 +1,6 @@
 import pygame
 import sys
+from game import renderer
 from game.classic import classicMode
 from game.input import to_action
 from game import renderer as R
@@ -90,6 +91,7 @@ class AttractMode:
                     self.reset_game()
 
             self.draw_scene()
+            
 
             if self.ruleset == "powerup":
                 self.game.draw_overlay(self.game.renderer.screen)
@@ -109,7 +111,9 @@ class AttractMode:
         renderer.draw_pieces(self.game.board)
         renderer.draw_drop_anim(self.game.board)
         screen.blit(renderer.board_image, (renderer.board_x, renderer.board_y))
+        
         renderer.draw_cursor(self.game.current_player, self.game.winner)
+        renderer.draw_win_anim(self.game.board, self.game.winner)
 
         self.draw_title(screen, renderer)
 
