@@ -1,3 +1,4 @@
+import copy
 import sys
 
 import pygame
@@ -65,9 +66,12 @@ class powerupMode(classicMode):
 
     def run(self):
         while self.running:
-            self.clock.tick(FPS)
+            dt = self.clock.tick(FPS) / 1000.0
             self.handle_events()
             self.process_network()
+            self.update_return_request()
+            self.update_turn_timer(dt)
+            self.update_results_timer(dt)
 
             if (
                     not self.multiplayer
@@ -85,9 +89,11 @@ class powerupMode(classicMode):
             self.renderer.draw(
                 self.board,
                 self.current_player,
-                self.winner
+                self.winner,
+                self.turn_timer if (self.multiplayer or self.current_player == 1) else None,
             )
             self.draw_overlay(self.renderer.screen)
+            self.draw_results_timer()
             self.draw_net_overlay()
             self.publish_state()
 
@@ -339,6 +345,29 @@ class powerupMode(classicMode):
         self.drop_for(player, column)
         get_sound("piece_place.mp3", True).play()
 
+    def make_timeout_move(self, player):
+        legal = self.powerups.legal_columns(self.board, player)
+        if not legal:
+            self.winner = 3
+            return
+        test_board = copy.deepcopy(self.board)
+        if player == 1:
+            for row in test_board.grid:
+                for column, piece in enumerate(row):
+                    if piece == 1:
+                        row[column] = 2
+                    elif piece == 2:
+                        row[column] = 1
+        column = self.ai.choose_move(test_board, legal) if self.ai else None
+        if column is None:
+            from game.AI import AIPlayer
+            column = AIPlayer("normal").choose_move(test_board, legal)
+        self.timeout_move_in_progress = True
+        try:
+            self.drop_for(player, column)
+            self.message = f"Player {player} timed out. AI made the move. Next timeout loses."
+        finally:
+            self.timeout_move_in_progress = False
 
     def drop_for(self, player, column):
         """Drop a piece for player, collect a power-up, check the result."""
@@ -352,7 +381,12 @@ class powerupMode(classicMode):
         if row is None:
             return False
 
-        self.message = ""
+        if not self.timeout_move_in_progress:
+            self.missed_turns[player] = False
+            if self.timeout_warning == player:
+                self.timeout_warning = None
+        if self.timeout_warning is None:
+            self.message = ""
         found = self.powerups.collect(row, column, player)
 
         if found is not None:
@@ -377,6 +411,7 @@ class powerupMode(classicMode):
         self.powerups.end_turn(self.current_player)
         self.current_player = 2 if self.current_player == 1 else 1
         self.powerups.start_turn(self.current_player)
+        self.turn_timer = 30.0
 
     # PHONE CONTROLLER (extends Classic's handling)
     def handle_remote_command(self, seat, command):
@@ -397,7 +432,11 @@ class powerupMode(classicMode):
     def snapshot(self):
         data = super().snapshot()
         data["ruleset"] = "powerup"
-        data["message"] = self.message
+        data["message"] = (
+            f"Player {self.timeout_warning} timed out. AI made the move. Next timeout loses."
+            if self.timeout_warning is not None else self.message
+        )
+        data["timeout_warning"] = self.timeout_warning
         data["max_inventory"] = MAX_INVENTORY
 
         inventory = {}
@@ -547,7 +586,11 @@ class powerupMode(classicMode):
             screen.blit(text, text.get_rect(midleft=(box.x + 8, box.centery)))
 
     def draw_message(self, screen):
-        text = self.small_font.render(self.message, True, WHITE)
+        message = (
+            f"Player {self.timeout_warning} timed out. AI made the move. Next timeout loses."
+            if self.timeout_warning is not None else self.message
+        )
+        text = self.small_font.render(message, True, WHITE)
         # Sits between the cursor piece and the top of the board.
         rect = text.get_rect(center=(screen.get_width() // 2, 128))
         background = rect.inflate(20, 10)

@@ -1,33 +1,3 @@
-"""Phone-controller network layer for Connect More.
-
-The phone is a CONTROLLER. The kiosk game stays authoritative:
-
-    phone --POST /api/cmd--> NetServer --queue--> kiosk state / game loop
-    kiosk --publish(snapshot)--> NetServer --SSE--> every connected phone
-
-Standard library only (Batocera's Python may not allow pip installs).
-This module never touches pygame, the Board or any game state. The game
-talks to it through three thread-safe calls: poll(), publish(), and the
-connection queries (is_connected / connected_seats).
-
-Seats
------
-There is ONE shared QR code / URL. Each phone creates a random client id
-(kept in its browser storage) and the server hands out seats in arrival
-order: first phone = Player 1, second = Player 2, anyone else watches.
-A phone that disappears keeps its seat for SEAT_GRACE seconds so it can
-reconnect after the screen locks; after that the seat is free again.
-
-Endpoints
----------
-GET  /                      the phone web page
-GET  /fonts/PixeloidSans-Bold.ttf   the kiosk's font, so the phone matches it
-GET  /cards/<slug>.png      power-up card art (assets/cards/<slug>.png, else a built-in placeholder)
-GET  /api/events?c=<id>     Server-Sent Events stream of state snapshots
-GET  /api/state?c=<id>      one snapshot as JSON (debugging)
-POST /api/cmd?c=<id>        JSON command, see validate_command()
-"""
-
 import json
 import os
 import queue
@@ -110,7 +80,7 @@ def validate_command(payload):
             return None
         return {"type": "name", "name": name}
 
-    if kind in ("wake", "drop", "cancel", "rematch", "quit"):
+    if kind in ("wake", "drop", "cancel", "rematch", "quit", "return"):
         return {"type": kind}
 
     if kind == "move":

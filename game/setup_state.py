@@ -24,7 +24,7 @@ DENSITIES = [10, 20, 30]
 class SetupState(State):
     """Menu for selecting players, game mode, board size, and difficulty."""
 
-    IDLE_TIMEOUT = 60
+    IDLE_TIMEOUT = 90
 
     def __init__(self, app):
         super().__init__(app)
@@ -103,6 +103,7 @@ class SetupState(State):
         self.focus = 0
         self.idle = 0
         self.dragging = False
+        self.start_error = ""
 
     def enter(self, **kwargs):
         self.reset()
@@ -147,6 +148,12 @@ class SetupState(State):
 
     def start_game(self):
         single_player = self.selected["players"] == 0
+        if not single_player:
+            phones = self.app.net.connected_seats() if self.app.net is not None else []
+            if len(phones) < 2:
+                self.start_error = "Connect both phones before starting."
+                return
+        self.start_error = ""
         is_powerup = self.selected["ruleset"] == 1
 
         difficulty = OPTIONS["difficulty"][
@@ -253,6 +260,14 @@ class SetupState(State):
         """What the phone needs to draw this same menu."""
         return {
             "phase": "setup",
+            "menu_time": max(0, int(self.IDLE_TIMEOUT - self.idle + 0.999)),
+            "start_allowed": (
+                self.selected["players"] == 0
+                or (
+                    self.app.net is not None
+                    and len(self.app.net.connected_seats()) == 2
+                )
+            ),
             "menu": {
                 "selected": dict(self.selected),
                 "enabled": {row: self.enabled(row) for row in ROWS if row != "start"},
@@ -446,9 +461,30 @@ class SetupState(State):
             self.start_button,
             "START GAME",
             True,
-            True,
+            (
+                self.selected["players"] == 0
+                or (
+                    self.app.net is not None
+                    and len(self.app.net.connected_seats()) == 2
+                )
+            ),
             ROWS[self.focus] == "start",
             )
+
+        remaining = max(0, int(self.IDLE_TIMEOUT - self.idle + 0.999))
+        timer_color = (239, 68, 68) if remaining <= 10 else (
+            YELLOW if remaining <= 15 else WHITE
+        )
+        timer_text = self.small_font.render(
+            f"Time remaining: {remaining // 60}:{remaining % 60:02d}",
+            True,
+            timer_color,
+        )
+        screen.blit(timer_text, timer_text.get_rect(topright=(self.app.width - 25, 25)))
+
+        if self.start_error:
+            error = self.small_font.render(self.start_error, True, (255, 90, 90))
+            screen.blit(error, error.get_rect(center=(self.app.width // 2, self.start_button.top - 25)))
 
         self.draw_phone_panel(screen)
 

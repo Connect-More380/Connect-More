@@ -85,9 +85,35 @@
   #cancel { height: 52px; font-size: 1rem; font-weight: 800; background: var(--red); display: none; }
 
   #conn { text-align: center; font-size: .8rem; color: var(--amber); min-height: 1em; }
+  #phone-tools { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 12px; z-index: 31; display: flex; gap: 7px; transform: translateY(30px); }
+  #phone-tools button { width: 42px; height: 42px; border-radius: 50%; background: var(--panel2); font-size: 1.35rem; font-weight: 900; }
+  #return { display: none; }
+  #return.on { display: block; }
+  #turn-time { text-align: center; font-size: 1.3rem; font-weight: 900; min-height: 1.4em; }
+  #rules-page { display: none; position: fixed; inset: 0; z-index: 30; padding: 18px; background: rgba(0,0,0,.82); align-items: center; justify-content: center; }
+  #rules-page.on { display: flex; }
+  #rules-content { width: 100%; max-width: 440px; max-height: 85vh; overflow-y: auto; background: var(--panel); border: 2px solid var(--panel2); border-radius: 16px; padding: 20px; line-height: 1.5; }
+  #rules-content h2 { margin-top: 0; }
+  #rules-content h3 { color: var(--yellow); margin-bottom: 5px; }
+  #rules-content p { color: #dfe3f0; }
 </style>
 </head>
 <body>
+<div id="phone-tools">
+  <button id="return" type="button" aria-label="Return to menu">&#8592;</button>
+  <button id="rules-toggle" type="button" aria-label="Show rules">?</button>
+</div>
+<div id="rules-page">
+  <div id="rules-content">
+    <h2>Game Rules</h2>
+    <h3>Classic Mode</h3>
+    <p>Take turns dropping pieces into the board. The first player to connect four pieces horizontally, vertically, or diagonally wins.</p>
+    <h3>Power-up Mode</h3>
+    <p>The goal is still to connect four. Power-ups are hidden on the board. Collect them by dropping a piece on a hidden power-up, then tap a card to use it. Follow the on-screen instructions to choose a target when needed.</p>
+    <h3>Phone Controls</h3>
+    <p>Use LEFT and RIGHT to move your piece. Tap DROP to place it. When choosing a power-up target, use the arrows and tap CONFIRM. Use the arrow in the top corner to request a return to the menu.</p>
+  </div>
+</div>
 <div id="app">
 
   <!-- connecting -->
@@ -102,7 +128,7 @@
     <div class="big">What is your name?</div>
     <div class="note">Your name will appear on the leaderboard when you win.</div>
     <form id="name-form">
-      <input id="player-name" type="text" maxlength="24" autocomplete="name" placeholder="Enter your name" required>
+      <input id="player-name" type="text" maxlength="3" autocomplete="name" placeholder="Enter your name" required>
       <button class="cta green" id="name-submit" type="submit">CONTINUE</button>
     </form>
   </section>
@@ -125,6 +151,7 @@
   <!-- controller -->
   <section class="screen" id="s-game">
     <header><h1>C<span class="r">o</span>nnectM<span class="y">o</span>re</h1><span class="chip" id="chip-game"></span></header>
+    <div id="turn-time"></div>
     <div id="turns"><div class="turn" id="t-you">YOU</div><div class="turn" id="t-opp">OPPONENT</div></div>
     <div id="msg"></div>
     <div id="cardwrap">
@@ -217,11 +244,15 @@
   };
 
   $("wake").onclick = function () { post({ type: "wake" }); };
+  $("return").onclick = function () { post({ type: "return" }); buzz(20); };
+  $("rules-toggle").onclick = function () {
+    $("rules-page").classList.toggle("on");
+  };
   $("start").onclick = function () { post({ type: "menu", action: "start" }); buzz(30); };
   $("drop").onclick = function () { post({ type: "drop" }); buzz(30); };
   $("cancel").onclick = function () { post({ type: "cancel" }); };
   $("rematch").onclick = function () { post({ type: "rematch" }); };
-  $("quit").onclick = function () { post({ type: "quit" }); };
+  $("quit").onclick = function () { post({ type: "return" }); };
 
   // ---- LEFT / RIGHT buttons (tap = one step, hold = repeat) -----------------
   var held = 0, timer = null;
@@ -264,8 +295,20 @@
   // ---- render --------------------------------------------------------------
   function renderMenu() {
     var m = state.menu, mine = state.you === 1;
-    $("menu-note").textContent = mine ? "Choose your settings, then press START GAME."
+    var menuMessage = mine ? "Choose your settings, then press START GAME."
       : (state.you === 2 ? "Player 1 is choosing the settings\u2026" : "Watch the kiosk screen.");
+    if (mine && m.selected.players === 1 && !state.start_allowed) {
+      menuMessage = "Connect Player 2's phone before starting.";
+    }
+    $("menu-note").textContent = menuMessage;
+    if (state.menu_time != null) {
+      var menuTimer = document.createElement("span");
+      menuTimer.textContent = "  " + Math.floor(state.menu_time / 60) + ":" +
+        ("0" + (state.menu_time % 60)).slice(-2);
+      menuTimer.style.color = state.menu_time <= 10 ? "var(--red)" :
+        (state.menu_time <= 15 ? "var(--yellow)" : "var(--text)");
+      $("menu-note").appendChild(menuTimer);
+    }
     var labels = { players: "PLAYERS", ruleset: "GAME MODE", slider: "POWER-UP DENSITY", difficulty: "DIFFICULTY" };
     var holder = $("menu-rows"); holder.textContent = "";
     ["players", "ruleset", "slider", "difficulty"].forEach(function (row) {
@@ -283,6 +326,7 @@
       wrap.appendChild(opts); holder.appendChild(wrap);
     });
     $("start").style.display = mine ? "block" : "none";
+    $("start").disabled = !state.start_allowed;
     setChip("chip-menu");
   }
 
@@ -302,7 +346,22 @@
     } else if (!msg && s.phase === "playing") {
       msg = yourTurn ? "Your turn" : "Waiting for your opponent\u2026";
     }
-    $("msg").textContent = over ? "" : msg;
+    if (s.return_request) {
+      msg = s.return_request.requester === you
+        ? "Waiting for Player " + s.return_request.waiting_for + " to agree (" + s.return_request.remaining + "s)"
+        : "Player " + s.return_request.requester + " wants to return. Tap the arrow to agree (" + s.return_request.remaining + "s)";
+    }
+    $("msg").textContent = (over && !s.return_request) ? "" : msg;
+
+    var timer = $("turn-time");
+    if (s.turn_time == null || over) {
+      timer.textContent = "";
+    } else {
+      timer.textContent = s.turn_time;
+      timer.style.color = s.turn_time <= 10 ? "var(--red)" :
+        (s.turn_time <= 15 ? "var(--yellow)" : "var(--text)");
+    }
+    $("return").classList.add("on");
 
     // power-up cards (Power-up mode only)
     var power = s.ruleset === "powerup";
@@ -346,6 +405,7 @@
     var s = state;
     $("conn").textContent = "";
 
+    $("return").classList.remove("on");
     if (s.you && !nameSubmitted) {
       setChip("chip-name");
       $("name-submit").disabled = false;

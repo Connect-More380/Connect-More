@@ -169,7 +169,7 @@ class Renderer:
         return None
 
 
-    def draw(self, board, current_player, winner):
+    def draw(self, board, current_player, winner, turn_time=None):
         # Background image.
         self.screen.blit(
             self.background,
@@ -189,6 +189,18 @@ class Renderer:
 
         # Game title and winner.
         self.draw_status(winner)
+        if turn_time is not None and winner == 0:
+            seconds = max(0, int(turn_time + 0.999))
+            color = (255, 255, 255)
+            if seconds <= 10:
+                color = (239, 68, 68)
+            elif seconds <= 15:
+                color = (255, 220, 50)
+            timer = self.font.render(str(seconds), True, color)
+            self.screen.blit(
+                timer,
+                timer.get_rect(topright=(self.screen.get_width() - 30, 18)),
+            )
 
     def draw_pieces(self, board):
         drawingBoard = [row[:] for row in board.grid]

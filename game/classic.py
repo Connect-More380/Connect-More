@@ -1,3 +1,6 @@
+import copy
+import time
+
 import pygame
 
 from game import renderer
@@ -43,6 +46,12 @@ class classicMode:
         self.running = True
         self.ai_move_timer = 0
         self.ai_move_delay = MOVE_DELAY
+        self.turn_timer = 30.0
+        self.missed_turns = {1: False, 2: False}
+        self.timeout_move_in_progress = False
+        self.return_request = None
+        self.timeout_warning = None
+        self.results_timer = 10.0
 
         # Phone play. net is None for kiosk-only games, so Classic Mode
         # behaves exactly as before. seats maps player number to
@@ -55,9 +64,12 @@ class classicMode:
 
     def run(self):
         while self.running:
-            self.clock.tick(FPS)
+            dt = self.clock.tick(FPS) / 1000.0
             self.handle_events()
             self.process_network()
+            self.update_return_request()
+            self.update_turn_timer(dt)
+            self.update_results_timer(dt)
 
             # Wait before the AI makes its move.
             if (
@@ -77,8 +89,11 @@ class classicMode:
             self.renderer.draw(
                 self.board,
                 self.current_player,
-                self.winner
+                self.winner,
+                self.turn_timer if (self.multiplayer or self.current_player == 1) else None,
             )
+            self.draw_timeout_message()
+            self.draw_results_timer()
             self.draw_net_overlay()
             self.publish_state()
 
@@ -162,6 +177,9 @@ class classicMode:
 
         if row is None:
             return
+
+        if self.timeout_warning == self.current_player:
+            self.timeout_warning = None
         
         #self.renderer.trigger_drop_anim(self.current_player, column, row)
         
@@ -175,9 +193,11 @@ class classicMode:
             self.winner = 3
             return
 
+        self.missed_turns[self.current_player] = False
         self.current_player = (
             2 if self.current_player == 1 else 1
         )
+        self.turn_timer = 30.0
 
     def make_ai_move(self):
         column = self.ai.choose_move(self.board)
@@ -199,6 +219,127 @@ class classicMode:
 
         else:
             self.current_player = 1
+            self.turn_timer = 30.0
+
+    def update_turn_timer(self, dt):
+        if self.winner != 0 or (not self.multiplayer and self.current_player == 2):
+            return
+        self.turn_timer -= dt
+        if self.turn_timer <= 0:
+            self.handle_turn_timeout()
+
+    def handle_turn_timeout(self):
+        player = self.current_player
+        if self.missed_turns[player]:
+            self.winner = 2 if player == 1 else 1
+            return
+        self.missed_turns[player] = True
+        self.timeout_warning = player
+        self.make_timeout_move(player)
+
+    def update_results_timer(self, dt):
+        if self.winner == 0:
+            return
+        self.results_timer -= dt
+        if self.results_timer <= 0:
+            self.exit_to = "setup"
+            self.running = False
+
+    def draw_results_timer(self):
+        if self.winner == 0:
+            return
+        seconds = max(0, int(self.results_timer + 0.999))
+        text = self.net_font.render(
+            f"Returning to menu in {seconds} seconds", True, (255, 255, 255)
+        )
+        rect = text.get_rect(center=(self.width // 2, 88))
+        self.renderer.screen.blit(text, rect)
+
+    def make_timeout_move(self, player):
+        test_board = copy.deepcopy(self.board)
+        if player == 1:
+            for row in test_board.grid:
+                for column, piece in enumerate(row):
+                    if piece == 1:
+                        row[column] = 2
+                    elif piece == 2:
+                        row[column] = 1
+        ai = AIPlayer("normal")
+        column = ai.choose_move(test_board)
+        if column is None:
+            self.winner = 3
+            return
+        row = self.board.drop_piece(column, player)
+        if row is None:
+            self.winner = 3
+        elif self.board.check_win(row, column, player):
+            self.winner = player
+        elif self.board.is_full():
+            self.winner = 3
+        else:
+            self.current_player = 2 if player == 1 else 1
+            self.turn_timer = 30.0
+
+    def draw_timeout_message(self):
+        if self.timeout_warning is None:
+            return
+        message = (
+            f"Player {self.timeout_warning} timed out. AI made the move. "
+            "Next timeout loses."
+        )
+        text = self.net_font.render(message, True, (255, 255, 255))
+        rect = text.get_rect(center=(self.width // 2, 88))
+        background = pygame.Surface(rect.inflate(20, 10).size, pygame.SRCALPHA)
+        background.fill((20, 24, 40, 210))
+        self.renderer.screen.blit(background, rect.inflate(20, 10))
+        self.renderer.screen.blit(text, rect)
+
+    def update_return_request(self):
+        if self.return_request is None:
+            return
+        online = (
+            self.net.connected_seats()
+            if self.net is not None else []
+        )
+        phone_players = [
+            seat for seat in (1, 2)
+            if self.seats.get(seat) == "phone" and seat in online
+        ]
+        if len(phone_players) == 1:
+            if phone_players[0] == self.return_request["requester"]:
+                self.exit_to = "setup"
+                self.running = False
+            else:
+                self.return_request = None
+        elif not phone_players or time.monotonic() >= self.return_request["deadline"]:
+            self.return_request = None
+
+    def request_return(self, seat):
+        if self.seats.get(seat) != "phone":
+            return
+        online = self.net.connected_seats() if self.net is not None else []
+        phone_players = [
+            player for player in (1, 2)
+            if self.seats.get(player) == "phone" and player in online
+        ]
+        if len(phone_players) <= 1:
+            self.exit_to = "setup"
+            self.running = False
+            return
+        now = time.monotonic()
+        if self.return_request is not None and now >= self.return_request["deadline"]:
+            self.return_request = None
+        if self.return_request is None:
+            self.return_request = {
+                "requester": seat,
+                "agreed": {seat},
+                "deadline": now + 10.0,
+            }
+        elif seat != self.return_request["requester"]:
+            self.return_request["agreed"].add(seat)
+            if len(self.return_request["agreed"]) == 2:
+                self.exit_to = "setup"
+                self.running = False
 
     # ==========================================
     # PHONE CONTROLLER
@@ -246,10 +387,8 @@ class classicMode:
                 self.restart()
             return
 
-        if kind == "quit":
-            if self.winner != 0:
-                self.exit_to = "setup"
-                self.running = False
+        if kind in ("quit", "return"):
+            self.request_return(seat)
             return
 
         # Everything else is only accepted from the player whose turn it is.
@@ -273,7 +412,23 @@ class classicMode:
             "winner": self.winner,
             "cursor": self.renderer.cursor_column,
             "seats": {str(seat): kind for seat, kind in self.seats.items()},
-            "message": "",
+            "message": (
+                f"Player {self.timeout_warning} timed out. AI made the move. Next timeout loses."
+                if self.timeout_warning is not None else ""
+            ),
+            "timeout_warning": self.timeout_warning,
+            "turn_time": (
+                max(0, int(self.turn_timer + 0.999))
+                if self.multiplayer or self.current_player == 1 else None
+            ),
+            "return_request": (
+                {
+                    "requester": self.return_request["requester"],
+                    "remaining": max(0, int(self.return_request["deadline"] - time.monotonic() + 0.999)),
+                    "waiting_for": 2 if self.return_request["requester"] == 1 else 1,
+                }
+                if self.return_request is not None else None
+            ),
         }
 
     def publish_state(self):
