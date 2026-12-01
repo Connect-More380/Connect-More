@@ -1,1 +1,3 @@
-Player 2,1\n
+bob,8
+Tmy,4
+Evn,2

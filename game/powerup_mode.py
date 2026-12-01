@@ -3,7 +3,7 @@ import sys
 
 import pygame
 from game import renderer as R
-from game.sounds import get_sound
+
 from game.classic import classicMode, FPS
 from game.board import ROWS, COLUMNS
 from game.powerups import (
@@ -343,7 +343,7 @@ class powerupMode(classicMode):
             return
 
         self.drop_for(player, column)
-        get_sound("piece_place.mp3", True).play()
+
 
     def make_timeout_move(self, player):
         legal = self.powerups.legal_columns(self.board, player)
@@ -391,7 +391,7 @@ class powerupMode(classicMode):
 
         if found is not None:
             self.message = f"Player {player} found {found.name}!"
-            get_sound("power-up.mp3", True).play()
+
         elif (row, column) in self.powerups.hidden:
             self.message = f"Player {player}'s inventory is full!"
 
@@ -480,8 +480,8 @@ class powerupMode(classicMode):
         if self.targeting is not None:
             self.draw_targets(screen)
 
-        self.draw_inventory(screen, 1, 10)
-        self.draw_inventory(screen, 2, screen.get_width() - PANEL_WIDTH - 10)
+        self.draw_inventory(screen, 1, 240)
+        self.draw_inventory(screen, 2, screen.get_width() - PANEL_WIDTH - 240)
         self.draw_message(screen)
 
     def draw_hidden_cells(self, screen):
@@ -552,8 +552,9 @@ class powerupMode(classicMode):
         pygame.draw.circle(screen, YELLOW, self.cell_center(*chosen), radius, 6)
 
     def draw_inventory(self, screen, player, x):
+
         active = player == self.current_player and self.winner == 0
-        y = 110
+        y = 330
         height = 50 + MAX_INVENTORY * SLOT_HEIGHT
 
         panel = pygame.Surface((PANEL_WIDTH, height), pygame.SRCALPHA)

@@ -23,6 +23,15 @@ WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
 CARD_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "cards"
 )
+SOUND_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "sounds"
+)
+SOUND_FILES = {
+    "button_click.mp3",
+    "game_win.mp3",
+    "piece_place.mp3",
+    "power-up.mp3",
+}
 
 FONT_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "fonts"
@@ -31,6 +40,27 @@ FONT_FILE = "PixeloidSans-Bold.ttf"  # same font the kiosk draws with
 
 _CLIENT_ID = re.compile(r"^[A-Za-z0-9_-]{8,40}$")
 _SLUG = re.compile(r"^[a-z0-9_]{1,32}$")
+_BLOCKED_NAMES = {
+    "ass", "4ss", "@ss", "azz",
+    "fuk", "fuc", "fck", "f4k", "phk", "fux",
+    "dck", "dik", "d1k", "d!k",
+    "cum", "cvm",
+    "fag", "f4g",
+    "nig", "n1g",
+    "kkk",
+    "wtf",
+    "bch",
+    "cok", "c0k",
+    "sht",
+    "tit",
+    "cnt",
+    "dam",
+    "pns",
+    "pus",
+    "jiz", "j1z",
+    "jzz",
+    "bss"
+}
 
 
 def get_lan_ip():
@@ -73,10 +103,10 @@ def validate_command(payload):
         raw_name = payload.get("name")
         if not isinstance(raw_name, str):
             return None
-        name = " ".join(raw_name.strip().split())[:24]
-        if not name or any(char in name for char in ",\r\n"):
+        name = raw_name.strip()
+        if not name or len(name) > 3:
             return None
-        if not all(char.isalnum() or char in " -_.'’" for char in name):
+        if not name.isascii() or not name.isalnum() or name.casefold() in _BLOCKED_NAMES:
             return None
         return {"type": "name", "name": name}
 
@@ -355,6 +385,19 @@ class _Handler(BaseHTTPRequestHandler):
                     self._send(200, f.read(), "font/ttf", "max-age=3600")
             else:
                 self._send(404, "font not found")  # page falls back to a system font
+            return
+
+        if path.startswith("/sounds/"):
+            filename = path[len("/sounds/"):]
+            if filename not in SOUND_FILES:
+                self._send(404, "not found")
+                return
+            file_path = os.path.join(SOUND_DIR, filename)
+            if os.path.isfile(file_path):
+                with open(file_path, "rb") as f:
+                    self._send(200, f.read(), "audio/mpeg", "max-age=3600")
+            else:
+                self._send(404, "sound not found")
             return
 
         if path.startswith("/cards/") and path.endswith(".png"):

@@ -7,7 +7,6 @@ from game import renderer as R
 from game.renderer import Renderer
 from game.powerup_mode import powerupMode
 from game.AI import AIPlayer
-from game.sounds import get_sound
 from game.powerups import check_result
 
 
@@ -82,7 +81,6 @@ class AttractMode:
 
                 if self.move_timer >= MOVE_DELAY:
                     self.make_ai_move()
-                    get_sound("piece_place.mp3", True).play()
                     self.move_timer = 0
 
             else:
@@ -90,7 +88,6 @@ class AttractMode:
                 self.restart_timer += delta_time
 
                 if self.restart_timer >= RESTART_DELAY:
-                    get_sound("game_win.mp3", True).play()
                     self.reset_game()
 
             self.draw_scene()
@@ -99,6 +96,7 @@ class AttractMode:
             if self.ruleset == "powerup":
                 self.game.draw_overlay(self.game.renderer.screen)
 
+            self.draw_leaderboards(self.game.renderer.screen)
             self.draw_phone_panel()
 
             pygame.display.flip()
@@ -119,6 +117,50 @@ class AttractMode:
         renderer.draw_win_anim(self.game.board, self.game.winner)
 
         self.draw_title(screen, renderer)
+
+    def draw_leaderboards(self, screen):
+        from game.leaderboard import load_leaderboard
+        from game.states import load_font
+
+        title_font = load_font(23)
+        label_font = load_font(16)
+        row_font = load_font(17)
+        panel_width = min(235, int(self.width * 0.20))
+        panel_top = max(10, int(self.height * 0.02))
+        panel_height = min(300, self.height - panel_top - 25)
+        panels = (
+            ("classic", "CLASSIC MODE", 20),
+            ("powerup", "POWER-UP MODE", self.width - panel_width - 20),
+        )
+
+        for ruleset, title, x in panels:
+            panel = pygame.Surface((panel_width, panel_height), pygame.SRCALPHA)
+            panel.fill((20, 24, 40, 220))
+            screen.blit(panel, (x, panel_top))
+            pygame.draw.rect(screen, (95, 105, 125), (x, panel_top, panel_width, panel_height), 2, border_radius=8)
+
+            heading = title_font.render(title, True, (255, 220, 50))
+            screen.blit(heading, heading.get_rect(center=(x + panel_width // 2, panel_top + 25)))
+
+            label = label_font.render("NUMBER OF WINS", True, (220, 220, 230))
+            screen.blit(label, label.get_rect(center=(x + panel_width // 2, panel_top + 55)))
+
+            entries = load_leaderboard(ruleset)
+            for index in range(10):
+                y = panel_top + 80 + index * 21
+                if y + 22 > panel_top + panel_height:
+                    break
+                if index < len(entries):
+                    name, wins = entries[index]
+                    value = f"{index + 1}. {name.upper()}"
+                    wins_text = str(wins)
+                else:
+                    value = f"{index + 1}. ---"
+                    wins_text = "0"
+                name_image = row_font.render(value, True, (255, 255, 255))
+                wins_image = row_font.render(wins_text, True, (255, 220, 50))
+                screen.blit(name_image, (x + 15, y))
+                screen.blit(wins_image, wins_image.get_rect(topright=(x + panel_width - 15, y)))
 
     def draw_title(self, screen, renderer):
         from game.states import draw_colored_title, load_font

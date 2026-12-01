@@ -1,5 +1,4 @@
 import pygame
-from game.sounds import get_sound
 
 def to_action(event):
     """Translate raw pygame events into menu actions."""
@@ -7,16 +6,16 @@ def to_action(event):
         if event.key in (pygame.K_UP, pygame.K_w):
             return "up"
         if event.key in (pygame.K_DOWN, pygame.K_s):
-            get_sound("button_click.mp3", False).play()
+
             return "down"
         if event.key in (pygame.K_LEFT, pygame.K_a):
-            get_sound("button_click.mp3", False).play()
+
             return "left"
         if event.key in (pygame.K_RIGHT, pygame.K_d):
-            get_sound("button_click.mp3", False).play()
+
             return "right"
         if event.key in (pygame.K_RETURN, pygame.K_SPACE):
-            get_sound("button_click.mp3", False).play()
+
             return "select"
         if event.key == pygame.K_ESCAPE:
             return "back"

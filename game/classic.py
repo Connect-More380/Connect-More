@@ -36,6 +36,8 @@ class classicMode:
         self.clock = pygame.time.Clock()
 
         self.multiplayer = multiplayer
+        self.ruleset = "classic"
+        self._leaderboard_recorded = False
         self.ai = None
 
         if not multiplayer:
@@ -240,6 +242,13 @@ class classicMode:
     def update_results_timer(self, dt):
         if self.winner == 0:
             return
+        if not self._leaderboard_recorded:
+            self._leaderboard_recorded = True
+            if self.multiplayer and self.net is not None and self.winner in (1, 2):
+                from game.leaderboard import record_win
+
+                name = self.net.get_player_name(self.winner)
+                record_win(self.ruleset, name)
         self.results_timer -= dt
         if self.results_timer <= 0:
             self.exit_to = "setup"

@@ -204,6 +204,35 @@
 
   var state = null, es = null, nameSubmitted = false;
 
+  // ---- sound effects --------------------------------------------------------
+  var sounds = {
+    click: new Audio("/sounds/button_click.mp3"),
+    win: new Audio("/sounds/game_win.mp3"),
+    drop: new Audio("/sounds/piece_place.mp3"),
+    power: new Audio("/sounds/power-up.mp3")
+  };
+  Object.keys(sounds).forEach(function (name) {
+    sounds[name].preload = "auto";
+    sounds[name].volume = 0.5;
+  });
+
+  function playSound(name) {
+    var sound = sounds[name];
+    if (!sound) return;
+    sound.currentTime = 0;
+    var playback = sound.play();
+    if (playback && playback.catch) playback.catch(function () {});
+  }
+
+  var lastPhase = null, lastWinner = null;
+
+  // Play the regular click sound for buttons, except actions with their own sound.
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("button");
+    if (!button || button.disabled || button.id === "drop" || button.closest("#cards")) return;
+    playSound("click");
+  });
+
   function post(cmd) {
     return fetch("/api/cmd" + q, { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(cmd) }).catch(function () { return null; });
@@ -218,7 +247,7 @@
       b.onclick = function () {
         var inv = myInventory();
         if (!inv[slot] || !inv[slot].usable || !canAct() || state.targeting) return;
-        post({ type: "power", slot: slot }); buzz(20);
+        post({ type: "power", slot: slot }); playSound("power"); buzz(20);
       };
       cardsEl.appendChild(b); slotEls.push(b);
     })(i);
@@ -235,11 +264,11 @@
         render();
       } else {
         $("name-submit").disabled = false;
-        $("conn").textContent = "Could not save your name. Try again.";
+        $("conn").textContent = "Use 1 to 3 letters or numbers. Inappropriate names are not allowed.";
       }
     }).catch(function () {
       $("name-submit").disabled = false;
-      $("conn").textContent = "Could not save your name. Try again.";
+      $("conn").textContent = "Use 1 to 3 letters or numbers. Inappropriate names are not allowed.";
     });
   };
 
@@ -249,7 +278,7 @@
     $("rules-page").classList.toggle("on");
   };
   $("start").onclick = function () { post({ type: "menu", action: "start" }); buzz(30); };
-  $("drop").onclick = function () { post({ type: "drop" }); buzz(30); };
+  $("drop").onclick = function () { post({ type: "drop" }); playSound("drop"); buzz(30); };
   $("cancel").onclick = function () { post({ type: "cancel" }); };
   $("rematch").onclick = function () { post({ type: "rematch" }); };
   $("quit").onclick = function () { post({ type: "return" }); };
@@ -403,6 +432,13 @@
   function render() {
     if (!state) return;
     var s = state;
+
+    if (s.phase === "over" && (lastPhase !== "over" || lastWinner !== s.winner) && s.winner === s.you) {
+      playSound("win");
+    }
+    lastPhase = s.phase;
+    lastWinner = s.winner;
+
     $("conn").textContent = "";
 
     $("return").classList.remove("on");
