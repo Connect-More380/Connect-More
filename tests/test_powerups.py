@@ -7,6 +7,7 @@ Run from the project folder:
 """
 
 import random
+from collections import Counter
 
 from game.board import Board, ROWS, COLUMNS
 from game.powerups import (
@@ -92,6 +93,24 @@ def test_each_cell_has_a_fixed_powerup_from_the_start():
     manager.place_hidden()
     first_look = dict(manager.hidden)
     assert all(p is first_look[cell] for cell, p in manager.hidden.items())
+
+
+def test_hidden_powerup_rarity_is_consistent_across_slider_counts():
+    rng = random.Random(380)
+    total_picks = 0
+    for count, boards in ((10, 200), (20, 100), (30, 200)):
+        manager = PowerUpManager(count=count, rng=rng)
+        frequencies = Counter()
+        for _ in range(boards):
+            manager.place_hidden()
+            frequencies.update(type(powerup) for powerup in manager.hidden.values())
+
+        total_picks += sum(frequencies.values())
+        assert set(frequencies) == set(POWERUP_TYPES)
+        for common in (Block, Bomb):
+            for rare in (PieceSwap, PieceSteal, RemovePiece):
+                assert frequencies[common] > 4 * frequencies[rare]
+    assert total_picks == 10_000
 
 
 # ---------- Collecting ----------

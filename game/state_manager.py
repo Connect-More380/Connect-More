@@ -42,6 +42,7 @@ class ModeState:
                 self.app.height,
                 multiplayer=settings.get("mode") == "local",
                 difficulty=settings.get("difficulty", "normal"),
+                powerup_count=settings.get("slider", 30),
                 net=self.app.net if "phone" in seats.values() else None,
                 seats=seats,
             )

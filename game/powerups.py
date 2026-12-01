@@ -228,6 +228,13 @@ POWERUP_TYPES = [
     BoardFlip,
 ]
 
+# Cumulative percentage cutoffs for the standard power-up pool.
+POWERUP_RARITY_TIERS = (
+    (50.0, (Block, Bomb)),
+    (92.5, (RowClear, BoardFlip, WildPiece)),
+    (100.0, (PieceSwap, PieceSteal, RemovePiece)),
+)
+
 # MANAGER
 
 
@@ -260,9 +267,19 @@ class PowerUpManager:
         chosen_cells = self.rng.sample(all_cells, self.count)
 
         self.hidden = {
-            cell: self.rng.choice(self.powerup_types)()
+            cell: self._pick_hidden_type()()
             for cell in chosen_cells
         }
+
+    def _pick_hidden_type(self):
+        if self.powerup_types is not POWERUP_TYPES:
+            return self.rng.choice(self.powerup_types)
+
+        roll = self.rng.random() * 100
+        for cutoff, types in POWERUP_RARITY_TIERS:
+            if roll < cutoff:
+                return self.rng.choice(types)
+
 
     def collect(self, row, column, player):
         """Call right after a piece is dropped at (row, column).
