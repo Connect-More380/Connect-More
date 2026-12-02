@@ -1,3 +1,4 @@
+import os
 import pygame
 import sys
 from game import renderer
@@ -13,8 +14,9 @@ from game.powerups import check_result
 FPS = 60
 BOARD_SCALE = 0.8   # the demo board is 20% smaller than a real game's
 TITLE_MAX_SIZE = 72
-MOVE_DELAY = 1.1
+MOVE_DELAY = 0.73
 RESTART_DELAY = 2.0
+CONTRIBUTOR_SCREEN_DURATION = 8.0
 
 
 class AttractMode:
@@ -39,7 +41,10 @@ class AttractMode:
 
         self.move_timer = 0
         self.restart_timer = 0
+        self.contributor_screen = False
+        self.contributor_timer = 0
 
+        self.load_contributor_images()
         self.start_classic_game()
 
     def start_classic_game(self):
@@ -76,7 +81,13 @@ class AttractMode:
             self.handle_events()
             self.process_network()
 
-            if self.game.winner == 0:
+            if self.contributor_screen:
+                self.contributor_timer += delta_time
+                if self.contributor_timer >= CONTRIBUTOR_SCREEN_DURATION:
+                    self.contributor_screen = False
+                    self.contributor_timer = 0
+                    self.reset_game()
+            elif self.game.winner == 0:
                 self.move_timer += delta_time
 
                 if self.move_timer >= MOVE_DELAY:
@@ -84,20 +95,20 @@ class AttractMode:
                     self.move_timer = 0
 
             else:
-
                 self.restart_timer += delta_time
-
                 if self.restart_timer >= RESTART_DELAY:
-                    self.reset_game()
+                    self.contributor_screen = True
+                    self.contributor_timer = 0
 
-            self.draw_scene()
-            
+            if self.contributor_screen:
+                self.draw_contributor_screen(self.game.renderer.screen)
+            else:
+                self.draw_scene()
 
-            if self.ruleset == "powerup":
-                self.game.draw_overlay(self.game.renderer.screen)
+                if self.ruleset == "powerup":
+                    self.game.draw_overlay(self.game.renderer.screen)
 
-            self.draw_leaderboards(self.game.renderer.screen)
-            self.draw_phone_panel()
+                self.draw_phone_panel()
 
             pygame.display.flip()
 
@@ -118,6 +129,81 @@ class AttractMode:
 
         self.draw_title(screen, renderer)
 
+    def load_contributor_images(self):
+        asset_dir = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "assets"
+        )
+
+        self.contributor_images = []
+        for filename in (
+                "person1.png",
+                "person2.png",
+                "person3.png",
+                "person4.png",
+        ):
+            path = os.path.join(asset_dir, filename)
+            image = pygame.image.load(path).convert_alpha() if os.path.exists(path) else None
+            self.contributor_images.append(image)
+        from game.states import load_font
+
+
+        qr_path = os.path.join(asset_dir, "githubqr.png")
+        self.github_qr = (
+            pygame.image.load(qr_path).convert_alpha()
+            if os.path.exists(qr_path) else None
+        )
+
+    def draw_contributor_screen(self, screen):
+        screen.blit(self.renderer.background, (R.BACKGROUND_X, R.BACKGROUND_Y))
+
+        width, height = screen.get_size()
+        portrait_size = min(125, int(height * 0.18))
+        positions = (
+            (20, 20),
+            (width - portrait_size - 20, 20),
+            (20, height - portrait_size - 20),
+            (width - portrait_size - 20, height - portrait_size - 20),
+        )
+
+        for image, position in zip(self.contributor_images, positions):
+            if image is None:
+                continue
+
+            scaled = self.scale_to_fit(image, portrait_size, portrait_size)
+            rect = scaled.get_rect(center=(
+                position[0] + portrait_size // 2,
+                position[1] + portrait_size // 2,
+            ))
+            screen.blit(scaled, rect)
+
+        if self.github_qr is not None:
+            qr_size = min(150, int(height * 0.22))
+            qr = self.scale_to_fit(self.github_qr, qr_size, qr_size)
+            qr_rect = qr.get_rect(center=(width // 2, height - qr_size // 2 - 12))
+            screen.blit(qr, qr_rect)
+
+            from game.states import load_font
+
+            github_font = load_font(24)
+            github_text = github_font.render("GITHUB", True, (255, 255, 255))
+            github_rect = github_text.get_rect(
+                center=(width // 2, qr_rect.top - 18)
+            )
+            screen.blit(github_text, github_rect)
+
+        self.draw_leaderboards(screen)
+
+    @staticmethod
+    def scale_to_fit(image, max_width, max_height):
+        image_width, image_height = image.get_size()
+        scale = min(max_width / image_width, max_height / image_height)
+        size = (
+            max(1, round(image_width * scale)),
+            max(1, round(image_height * scale)),
+        )
+        return pygame.transform.smoothscale(image, size)
+
     def draw_leaderboards(self, screen):
         from game.leaderboard import load_leaderboard
         from game.states import load_font
@@ -125,12 +211,12 @@ class AttractMode:
         title_font = load_font(23)
         label_font = load_font(16)
         row_font = load_font(17)
-        panel_width = min(235, int(self.width * 0.20))
-        panel_top = max(10, int(self.height * 0.02))
+        panel_width = min(300, int(self.width * 0.27))
+        panel_top = int(self.height * 0.22)
         panel_height = min(300, self.height - panel_top - 25)
         panels = (
-            ("classic", "CLASSIC MODE", 20),
-            ("powerup", "POWER-UP MODE", self.width - panel_width - 20),
+            ("classic", "CLASSIC MODE", int(self.width * 0.16)),
+            ("powerup", "POWER-UP MODE", self.width - panel_width - int(self.width * 0.16)),
         )
 
         for ruleset, title, x in panels:
@@ -240,7 +326,7 @@ class AttractMode:
         ai = self.ai_one if player == 1 else self.ai_two
 
         if self.ruleset == "classic":
-            column = ai.choose_move(self.game.board)
+            column = ai.choose_move(self.game.board, player=player)
 
             if column is None:
                 self.game.winner = 3

@@ -43,7 +43,7 @@
   #player-name { width: 100%; height: 58px; border: 2px solid var(--panel2); border-radius: 12px;
     background: var(--panel); color: var(--text); padding: 0 14px; font: inherit; font-size: 1rem; }
   #player-name:focus { outline: 2px solid var(--yellow); }
-  /* menu */
+  
   .row { background: var(--panel); border-radius: 14px; padding: 10px; }
   .row.off { opacity: .4; }
   .row h2 { margin: 0 0 8px; font-size: .8rem; letter-spacing: .08em; color: var(--muted); }
@@ -51,7 +51,6 @@
   .opts button { height: 50px; background: var(--panel2); font-weight: 700; font-size: 1rem; }
   .opts button.sel { background: var(--yellow); color: #000; }
 
-  /* turn buttons */
   #turns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .turn { height: 62px; font-size: 1.15rem; font-weight: 800; letter-spacing: .06em; background: var(--panel);
     color: var(--muted); border-radius: 14px; display: flex; align-items: center; justify-content: center;
@@ -61,7 +60,6 @@
 
   #msg { text-align: center; min-height: 2.6em; font-size: .95rem; color: #dfe3f0; display: flex; align-items: center; justify-content: center; }
 
-  /* cards */
   #cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .slot { aspect-ratio: 5 / 7; border-radius: 10px; border: 2px dashed var(--panel2); position: relative; overflow: hidden; padding: 0; background: transparent; }
   .slot.full { border: 2px solid var(--panel2); background: var(--panel); }
@@ -72,7 +70,6 @@
     background: rgba(0,0,0,.65); text-align: center; }
   #cardhint { text-align: center; font-size: .8rem; color: var(--muted); min-height: 1.2em; margin-top: -4px; }
 
-  /* controls */
   #pad { display: flex; flex-direction: column; gap: 10px; }
   #moves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .move { height: 96px; font-size: 1.2rem; font-weight: 900; background: var(--panel2); color: var(--text);
@@ -109,20 +106,35 @@
     <h3>Classic Mode</h3>
     <p>Take turns dropping pieces into the board. The first player to connect four pieces horizontally, vertically, or diagonally wins.</p>
     <h3>Power-up Mode</h3>
-    <p>The goal is still to connect four. Power-ups are hidden on the board. Collect them by dropping a piece on a hidden power-up, then tap a card to use it. Follow the on-screen instructions to choose a target when needed.</p>
+    <p>The goal is still to connect four, but you can collect and use power-ups to change the board.</p>
+    <h3>Power-Ups</h3>
+    <h3>Remove Piece</h3>
+    <p>Remove one opponent piece. Any pieces above it fall down.</p>
+    <h3>Piece Steal</h3>
+    <p>Change one opponent piece into one of your pieces.</p>
+    <h3>Block</h3>
+    <p>Choose a column your opponent cannot use on their next turn.</p>
+    <h3>Piece Swap</h3>
+    <p>Swap the positions of one of your pieces and one opponent piece.</p>
+    <h3>Row Clear</h3>
+    <p>Clear every piece from one row. Any pieces above the cleared row fall down.</p>
+    <h3>Wild Piece</h3>
+    <p>Drop an extra piece into a column. Its color is randomly chosen to be yours or your opponent's.</p>
+    <h3>Bomb</h3>
+    <p>Choose a piece to clear the eight spaces surrounding it. Any pieces above the cleared spaces fall down.</p>
+    <h3>Board Flip</h3>
+    <p>Flip the board upside down. All pieces then fall down into their new positions.</p>
     <h3>Phone Controls</h3>
     <p>Use LEFT and RIGHT to move your piece. Tap DROP to place it. When choosing a power-up target, use the arrows and tap CONFIRM. Use the arrow in the top corner to request a return to the menu.</p>
   </div>
 </div>
 <div id="app">
 
-  <!-- connecting -->
   <section class="screen on" id="s-connecting">
     <header><h1><span>C</span><span class="r">o</span>nnectM<span class="y">o</span>re</h1></header>
     <div class="big">Connecting&hellip;</div>
   </section>
 
-  <!-- each phone enters its own player name -->
   <section class="screen" id="s-name">
     <header><h1>C<span class="r">o</span>nnectM<span class="y">o</span>re</h1><span class="chip" id="chip-name"></span></header>
     <div class="big">What is your name?</div>
@@ -133,14 +145,12 @@
     </form>
   </section>
 
-  <!-- title / attract: nothing to control yet -->
   <section class="screen" id="s-idle">
     <header><h1>C<span class="r">o</span>nnectM<span class="y">o</span>re</h1><span class="chip" id="chip-idle"></span></header>
     <div class="big" id="idle-text">Phone connected!</div>
     <button class="cta" id="wake">OPEN MENU</button>
   </section>
 
-  <!-- setup menu (mirrors the kiosk menu) -->
   <section class="screen" id="s-menu">
     <header><h1>C<span class="r">o</span>nnectM<span class="y">o</span>re</h1><span class="chip" id="chip-menu"></span></header>
     <div id="menu-note" class="note"></div>
@@ -148,7 +158,6 @@
     <button class="cta" id="start">START GAME</button>
   </section>
 
-  <!-- controller -->
   <section class="screen" id="s-game">
     <header><h1>C<span class="r">o</span>nnectM<span class="y">o</span>re</h1><span class="chip" id="chip-game"></span></header>
     <div id="turn-time"></div>
@@ -175,7 +184,6 @@
     </div>
   </section>
 
-  <!-- spectator / seat is on the kiosk -->
   <section class="screen" id="s-watch">
     <header><h1>C<span class="r">o</span>nnectM<span class="y">o</span>re</h1><span class="chip" id="chip-watch"></span></header>
     <div class="big" id="watch-text"></div>
@@ -190,7 +198,6 @@
   var SLOTS = 5;
   var $ = function (id) { return document.getElementById(id); };
 
-  // ---- client id (identifies this phone to the kiosk) -------------------
   function makeId() {
     var a = new Uint8Array(12), s = "";
     (window.crypto || window.msCrypto).getRandomValues(a);
@@ -204,7 +211,6 @@
 
   var state = null, es = null, nameSubmitted = false;
 
-  // ---- sound effects --------------------------------------------------------
   var sounds = {
     click: new Audio("/sounds/button_click.mp3"),
     win: new Audio("/sounds/game_win.mp3"),
@@ -226,7 +232,6 @@
 
   var lastPhase = null, lastWinner = null;
 
-  // Play the regular click sound for buttons, except actions with their own sound.
   document.addEventListener("click", function (event) {
     var button = event.target.closest("button");
     if (!button || button.disabled || button.id === "drop" || button.closest("#cards")) return;
@@ -239,7 +244,6 @@
   }
   function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
-  // ---- static DOM ---------------------------------------------------------
   var cardsEl = $("cards"), slotEls = [];
   for (var i = 0; i < SLOTS; i++) {
     (function (slot) {
@@ -283,7 +287,6 @@
   $("rematch").onclick = function () { post({ type: "rematch" }); };
   $("quit").onclick = function () { post({ type: "return" }); };
 
-  // ---- LEFT / RIGHT buttons (tap = one step, hold = repeat) -----------------
   var held = 0, timer = null;
 
   function step() { post({ type: "move", dir: held }); buzz(8); }
@@ -305,7 +308,6 @@
   wireMove("right", 1);
   document.addEventListener("visibilitychange", stopHold);
 
-  // ---- helpers -------------------------------------------------------------
   function seatKind(seat) { return state && state.seats ? state.seats[String(seat)] : null; }
   function canAct() { return !!state && state.phase === "playing" && state.turn === state.you && seatKind(state.you) === "phone"; }
   function myInventory() { return (state && state.inventory && state.inventory[String(state.you)]) || []; }
@@ -321,7 +323,6 @@
     el.className = "chip" + (you ? " p" + you : "");
   }
 
-  // ---- render --------------------------------------------------------------
   function renderMenu() {
     var m = state.menu, mine = state.you === 1;
     var menuMessage = mine ? "Choose your settings, then press START GAME."
@@ -392,7 +393,6 @@
     }
     $("return").classList.add("on");
 
-    // power-up cards (Power-up mode only)
     var power = s.ruleset === "powerup";
     $("cardwrap").style.display = power ? "block" : "none";
     if (power) {
@@ -413,14 +413,12 @@
       $("cardhint").textContent = inv.length ? hint : "Find hidden power-ups on the board (max " + SLOTS + ")";
     }
 
-    // controls
     $("left").disabled = $("right").disabled = !canAct();
     $("drop").textContent = s.targeting ? "CONFIRM" : "DROP";
     $("drop").disabled = !canAct();
     $("cancel").style.display = (s.targeting && yourTurn) ? "block" : "none";
     if (!canAct()) stopHold();
 
-    // game over
     $("over").style.display = over ? "block" : "none";
     $("pad").style.display = over ? "none" : "flex";
     if (over) {
@@ -466,7 +464,6 @@
     }
   }
 
-  // ---- connection ----------------------------------------------------------
   function connect() {
     es = new EventSource("/api/events" + q);
     es.onmessage = function (e) { state = JSON.parse(e.data); render(); };
