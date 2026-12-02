@@ -43,3 +43,21 @@ Using content in a misleading or deceptive way.
 Using content as part of a trademark, design mark, trade name, business name, or service mark.
 Some content may be subject to additional intellectual property, privacy, or other third-party rights. Users are responsible for obtaining any additional permissions or licenses that may be required.
 This summary is provided for informational purposes only. The full Pixabay Content License is legally binding.
+
+**Third-Party Libraries: Pygame-CE**
+Library: pygame-ce 2.5.8  
+Source: https://github.com/pygame-community/pygame-ce  
+License: GNU Lesser General Public License (LGPL)
+Used for game rendering, graphics, input handling, and audio.
+---
+**Third-Party Libraries: Pygame GUI**
+Library: pygame_gui 0.6.14  
+Source: https://github.com/MyreMylar/pygame_gui  
+License: MIT License
+Used for graphical user interface elements and interactive components.
+---
+**Third-Party Libraries: Python-i18n**
+Library: python-i18n 0.3.9  
+Source: https://github.com/danhper/python-i18n  
+License: MIT License
+Used for internationalization and language support.
